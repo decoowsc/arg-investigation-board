@@ -1453,3 +1453,29 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .sample-project-callout button { width: 100%; }
   .feedback-links { width: 100%; flex-wrap: wrap; gap: 9px; }
 }
+
+
+/* Dashboard: fit the initial viewport, then scroll naturally as projects grow */
+.dashboard-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.dashboard-workspace {
+  flex: 1 0 auto;
+  margin-top: clamp(28px, 5vh, 58px);
+  margin-bottom: 26px;
+}
+.dashboard-footer {
+  flex: 0 0 auto;
+  margin-top: auto;
+}
+@media (min-width: 701px) and (min-height: 720px) {
+  .dashboard-shell { padding-top: clamp(16px, 3vh, 28px); padding-bottom: 14px; }
+  .dashboard-workspace { margin-top: clamp(30px, 5vh, 58px); margin-bottom: 20px; }
+  .dashboard-intro { margin-bottom: 22px; }
+  .dashboard-project-grid { margin-top: 18px; gap: 13px; }
+  .dashboard-project-card { min-height: 138px; }
+  .sample-project-callout { margin-top: 10px; padding-top: 12px; padding-bottom: 12px; }
+}
