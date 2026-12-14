@@ -170,7 +170,7 @@ function GroupFrame({ data }: NodeProps<BoardNode>) {
   return (
     <div className="group-frame-content" style={{ "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties}>
       <span
-        className="group-frame-title nodrag nopan"
+        className="group-frame-title"
         title="ダブルクリックでグループを編集"
         onDoubleClick={(event) => {
           event.stopPropagation();
