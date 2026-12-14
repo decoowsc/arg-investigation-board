@@ -70,8 +70,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setNodes((current) => applyNodeChanges(changes, current));
   };
 
-  const handleNodeDragStop = (_event: MouseEvent | TouchEvent, _node: BoardNode) => {
-    const records: CanvasNodeRecord[] = nodes.map((node) => {
+  const handleNodeDragStop = (_event: MouseEvent | TouchEvent, _node: BoardNode, flowNodes: BoardNode[]) => {
+    const records: CanvasNodeRecord[] = flowNodes.map((node) => {
       const stored = storedNodes.find((item) => item.id === node.id);
       return stored ? { ...stored, position: node.position } : {
         id: node.id,
