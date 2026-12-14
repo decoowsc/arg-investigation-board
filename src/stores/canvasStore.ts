@@ -22,6 +22,7 @@ interface CanvasState {
   saveNodePositions: (nodes: CanvasNodeRecord[]) => Promise<void>;
   saveViewport: (projectId: string, viewport: { x: number; y: number; zoom: number }) => Promise<void>;
   undo: (projectId: string) => Promise<boolean>;
+  checkpoint: (projectId: string) => Promise<void>;
 }
 
 const createNode = (projectId: string, position: { x: number; y: number }, title: string, description: string): CanvasNodeRecord => {
@@ -280,6 +281,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     } catch {
       set({ error: "カードの位置を保存できませんでした。" });
     }
+  },
+
+  checkpoint: async (projectId) => {
+    await captureSnapshot(projectId);
   },
 
   undo: async (projectId) => {
