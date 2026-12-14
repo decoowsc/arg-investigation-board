@@ -945,10 +945,14 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onSelectionChange={({ nodes: selected }) => {
               const ids = selected.map((node) => node.id);
               if (ids.length > 0) {
-                setSelectedNodeIds(ids);
-                setGroupEditorOpen(false);
+                // React Flow may emit the same selection repeatedly. Avoid
+                // replacing state with a fresh array and triggering a render loop.
+                setSelectedNodeIds((current) =>
+                  current.length === ids.length && current.every((id) => ids.includes(id)) ? current : ids
+                );
+                setGroupEditorOpen((current) => current ? false : current);
               } else if (!groupEditorOpen) {
-                setSelectedNodeIds([]);
+                setSelectedNodeIds((current) => current.length === 0 ? current : []);
               }
             }}
             onNodeDragStop={handleNodeDragStop}
