@@ -125,7 +125,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       const existingPageNumbers = currentNodes
         .filter((node) => node.kind === "page")
         .map((node) => node.pageNumber?.trim() ?? "")
-        .filter((value) => /^\\d+$/.test(value))
+        .filter((value) => /^\d+$/.test(value))
         .map(Number);
       const nextPageNumber = Math.max(0, ...existingPageNumbers) + 1;
       const node: CanvasNodeRecord = {
