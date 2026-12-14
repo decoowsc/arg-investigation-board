@@ -10,6 +10,8 @@ export interface CanvasNodeRecord {
   url?: string;
   searchWords?: string[];
   status?: "uninvestigated" | "investigating" | "completed";
+  /** Per-page investigation notes. Optional for compatibility with existing records. */
+  memo?: string;
   createdAt: number;
   updatedAt: number;
 }
