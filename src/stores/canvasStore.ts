@@ -142,7 +142,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         }));
       if (!records.length) return;
       await db.canvasImages.bulkAdd(records);
-      const images = await db.canvasImages.where("nodeId").equals(nodeId).sortBy("order");
+      const images = await db.canvasImages.where("projectId").equals(projectId).sortBy("order");
       set({ images, error: null });
     } catch {
       set({ error: "画像を保存できませんでした。ブラウザの保存容量を確認してください。" });
