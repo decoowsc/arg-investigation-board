@@ -331,6 +331,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     const backup = await db.projectBackups.get(projectId);
     if (!backup) return false;
     try {
+      const currentSnapshot: ProjectSnapshot = {
+        nodes: await db.canvasNodes.where("projectId").equals(projectId).toArray(),
+        images: await db.canvasImages.where("projectId").equals(projectId).toArray(),
+        edges: await db.canvasEdges.where("projectId").equals(projectId).toArray(),
+        viewport: await db.canvasViewports.get(projectId),
+      };
       await db.transaction("rw", [db.canvasNodes, db.canvasImages, db.canvasEdges, db.canvasViewports], async () => {
         await db.canvasNodes.where("projectId").equals(projectId).delete();
         await db.canvasImages.where("projectId").equals(projectId).delete();
@@ -348,7 +354,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         viewport: backup.viewport ?? null,
         error: null,
       }));
-      await db.projectBackups.delete(projectId);
+      await db.projectBackups.put({ projectId, createdAt: Date.now(), ...currentSnapshot });
       return true;
     } catch {
       set({ error: "自動バックアップを復元できませんでした。" });
