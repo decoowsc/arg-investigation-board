@@ -223,6 +223,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const memoTextareaRef = useRef<HTMLTextAreaElement>(null);
   const memoSelectionRef = useRef({ start: 0, end: 0 });
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
   const [groupEditorOpen, setGroupEditorOpen] = useState(false);
   const [groupColor, setGroupColor] = useState("#dce9f7");
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -592,6 +593,15 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     void saveEdges(projectId, next as BoardEdge[]);
   };
 
+  const handleDeleteSelectedEdges = async () => {
+    if (selectedEdgeIds.length === 0) return;
+    await checkpoint(projectId);
+    const selected = new Set(selectedEdgeIds);
+    const nextEdges = (edges as BoardEdge[]).filter((edge) => !selected.has(edge.id));
+    await saveEdges(projectId, nextEdges);
+    setSelectedEdgeIds([]);
+  };
+
   const handleDeleteSelectedNode = async () => {
     if (!selectedNode) return;
     if (!window.confirm(`「${selectedNode.title}」を削除しますか？\\nこのカードの画像と接続線も削除されます。`)) return;
@@ -602,7 +612,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Delete" || (!selectedNode && selectedNodeIds.length < 2)) return;
+      if (event.key !== "Delete" || (!selectedNode && selectedNodeIds.length < 2 && selectedEdgeIds.length === 0)) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target;
       if (target instanceof HTMLElement && (
@@ -610,12 +620,13 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")
       )) return;
       event.preventDefault();
-      if (selectedNodeIds.length >= 2) void handleDeleteMultiple();
+      if (selectedEdgeIds.length > 0) void handleDeleteSelectedEdges();
+      else if (selectedNodeIds.length >= 2) void handleDeleteMultiple();
       else void handleDeleteSelectedNode();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedNode?.id, selectedNodeIds, storedNodes, projectId, deleteNode, checkpoint, loadCanvas]);
+  }, [selectedNode?.id, selectedNodeIds, selectedEdgeIds, edges, storedNodes, projectId, deleteNode, checkpoint, loadCanvas, saveEdges]);
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
@@ -943,7 +954,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               if (node.type !== "group") setSelectedNodeId(node.id);
             }}
             onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); setGroupEditorOpen(false); }}
-            onSelectionChange={({ nodes: selected }) => {
+            onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
+              const edgeIds = selectedEdges.map((edge) => edge.id);
+              setSelectedEdgeIds((current) => current.length === edgeIds.length && current.every((id) => edgeIds.includes(id)) ? current : edgeIds);
               const ids = selected.map((node) => node.id);
               if (ids.length > 0) {
                 // React Flow may emit the same selection repeatedly. Avoid
@@ -1104,6 +1117,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <span>ホイール押し込み／右ボタンを押しながらドラッグ：キャンバス移動</span>
         <span>ホイール回転／ピンチ：ズーム</span>
         <span>カード右の丸から別カード左の丸へドラッグ：接続</span>
+        <span>接続線をクリックして選択 → Delete：線を削除</span>
         <a href="https://reactflow.dev" target="_blank" rel="noreferrer">Canvas powered by React Flow</a>
 
       </footer>
