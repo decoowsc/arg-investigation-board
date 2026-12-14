@@ -46,6 +46,63 @@ function App() {
     setShowCanvas(false);
   };
 
+  const handleOpenSample = async () => {
+    try {
+      let sampleId = (await db.appSettings.get("sampleProjectId"))?.value;
+      let sampleProject = sampleId ? useProjectStore.getState().projects.find((project) => project.id === sampleId) : undefined;
+
+      if (!sampleProject) {
+        await createProject("サンプル");
+        sampleId = useProjectStore.getState().activeProjectId ?? undefined;
+        if (!sampleId) throw new Error("サンプルプロジェクトを作成できませんでした。");
+
+        const now = Date.now();
+        const topId = crypto.randomUUID();
+        const newsId = crypto.randomUUID();
+        const contactId = crypto.randomUUID();
+        const nodes = [
+          {
+            id: topId, projectId: sampleId, position: { x: -185.26089364759207, y: 19.403735272099553 },
+            title: "TOP", description: "", kind: "page" as const, createdAt: now, updatedAt: now,
+            pageNumber: "1", url: "https://x.com/deco_otaku", searchWords: [], status: "completed" as const,
+            width: 314, height: 156, memo: "", cardColor: "default" as const,
+          },
+          {
+            id: newsId, projectId: sampleId, position: { x: 210.4862478960143, y: -56.496547051399915 },
+            title: "ニュース", description: "", kind: "page" as const, createdAt: now + 1, updatedAt: now + 1,
+            pageNumber: "2", url: "https://x.com/deco_otaku", searchWords: ["事件", "警察"], status: "investigating" as const,
+            width: 330, height: 141, memo: "", cardColor: "blue" as const,
+          },
+          {
+            id: contactId, projectId: sampleId, position: { x: 209.29461427778847, y: 130.5656710055152 },
+            title: "問い合わせ", description: "", kind: "page" as const, createdAt: now + 2, updatedAt: now + 2,
+            pageNumber: "3", url: "https://x.com/deco_otaku", searchWords: ["メール"], status: "uninvestigated" as const,
+            width: 328, height: 139, memo: "", cardColor: "yellow" as const,
+          },
+        ];
+        const edges = [
+          { id: crypto.randomUUID(), projectId: sampleId, source: topId, target: newsId, type: "smoothstep" },
+          { id: crypto.randomUUID(), projectId: sampleId, source: topId, target: contactId, type: "smoothstep" },
+        ];
+        await db.transaction("rw", [db.canvasNodes, db.canvasEdges, db.canvasViewports, db.appSettings], async () => {
+          await db.canvasNodes.bulkAdd(nodes);
+          await db.canvasEdges.bulkAdd(edges);
+          await db.canvasViewports.put({
+            projectId: sampleId!, x: 399.04257629712356, y: 249.4893428854196,
+            zoom: 1.088188204120155, updatedAt: now,
+          });
+          await db.appSettings.put({ key: "sampleProjectId", value: sampleId! });
+        });
+        await loadProjects();
+      }
+
+      await selectProject(sampleId);
+      openCanvas(sampleId);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "サンプルを開けませんでした。");
+    }
+  };
+
   const handleRename = async (id: string, currentName: string) => {
     const nextName = window.prompt("新しいプロジェクト名を入力してください。", currentName);
     if (nextName === null) return;
@@ -103,6 +160,14 @@ function App() {
           <button type="submit" disabled={!newProjectName.trim()}>プロジェクトを作成 <span aria-hidden="true">→</span></button>
         </form>
 
+        <div className="sample-project-callout">
+          <div>
+            <strong>はじめての方へ</strong>
+            <span>サンプルの調査ボードを開いて、カードや接続線の使い方を確認できます。</span>
+          </div>
+          <button type="button" onClick={() => void handleOpenSample()}>サンプルを見る <span aria-hidden="true">↗</span></button>
+        </div>
+
         {error && <p className="error-message" role="alert">{error}</p>}
         {isLoading ? (
           <div className="empty-state"><p>プロジェクトを読み込んでいます…</p></div>
@@ -146,6 +211,13 @@ function App() {
 
       <footer className="app-footer dashboard-footer">
         <span>ARG INVESTIGATION BOARD</span><span>LOCAL-FIRST · PRIVATE BY DESIGN</span>
+        <nav className="feedback-links" aria-label="お問い合わせ・フィードバック">
+          <strong>不具合報告・ご要望</strong>
+          <a href="https://x.com/deco_otaku" target="_blank" rel="noreferrer">X</a>
+          <a href="https://discord.gg/D4YZn4ARP" target="_blank" rel="noreferrer">Discord</a>
+          <a href="mailto:hello.from.deco@gmail.com">メール</a>
+        </nav>
+
       </footer>
     </main>
   );
