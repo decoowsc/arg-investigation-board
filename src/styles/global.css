@@ -255,7 +255,10 @@ button { cursor: pointer; }
 .canvas-shell {
   display: flex;
   width: 100%;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   flex-direction: column;
   padding: 18px 22px 14px;
   background: #f5f6f8;
@@ -383,7 +386,7 @@ button { cursor: pointer; }
 
 @media (max-width: 640px) {
   .open-canvas-button { padding: 10px 11px; font-size: 10px; }
-  .canvas-shell { min-height: 100dvh; padding: 10px 9px 9px; }
+  .canvas-shell { height: 100dvh; min-height: 0; padding: 10px 9px 9px; }
   .canvas-toolbar { min-height: 62px; align-items: flex-start; padding: 0 1px 10px; }
   .canvas-toolbar-left { align-items: flex-start; gap: 9px; }
   .back-button { padding: 8px 9px; font-size: 9px; }
@@ -475,16 +478,20 @@ button { cursor: pointer; }
 .canvas-workspace-body {
   display: flex;
   min-height: 0;
-  flex: 1;
+  flex: 1 1 0;
+  overflow: hidden;
   gap: 12px;
 }
 .canvas-workspace-body .canvas-area { min-width: 0; flex: 1; }
 .page-inspector {
   width: 310px;
   min-width: 270px;
+  min-height: 0;
   max-height: 100%;
   align-self: stretch;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 16px;
   border: 1px solid #e2e6ec;
@@ -553,7 +560,8 @@ button { cursor: pointer; }
 .save-page-button:hover { background: #414b5c; }
 @media (max-width: 760px) {
   .canvas-workspace-body { flex-direction: column; }
-  .canvas-workspace-body .canvas-area { flex: 1 1 auto; }
+  .canvas-workspace-body .canvas-area { min-height: 0; flex: 1 1 0; }
+  .page-inspector { flex: 0 1 42dvh; min-height: 0; max-height: 42dvh; }
   .page-inspector {
     width: 100%;
     min-width: 0;
@@ -755,3 +763,9 @@ button { cursor: pointer; }
 .page-images-section:has(.page-image-item) {
   transition: background-color .15s, outline-color .15s;
 }
+
+
+/* Draggable page-image ordering */
+.page-image-item { cursor: grab; }
+.page-image-item:active { cursor: grabbing; }
+.page-image-item[draggable="true"] .page-image-thumb { user-select: none; }
