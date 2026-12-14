@@ -210,55 +210,56 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       {error && <p className="error-message canvas-error" role="alert">{error}</p>}
 
       <div className="canvas-workspace-body">
-      <section className="canvas-area" aria-label="調査キャンバス">
-        <ReactFlow<BoardNode>
-          <div className="page-inspector-heading">
-            <div>
-              <span className="eyebrow">PAGE CARD EDITOR</span>
-              <strong>ページ情報</strong>
+        <section className="canvas-area" aria-label="調査キャンバス">
+          <ReactFlow<BoardNode>
+            nodes={nodes}
+            edges={[]}
+            nodeTypes={nodeTypes}
+            onNodesChange={handleNodesChange}
+            onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
+            onPaneClick={() => setSelectedNodeId(null)}
+            onNodeDragStop={handleNodeDragStop}
+            onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
+            defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
+            fitView={!viewport}
+            fitViewOptions={{ padding: 0.35 }}
+            minZoom={0.2}
+            maxZoom={2.5}
+            nodesConnectable={false}
+            elementsSelectable={true}
+            panOnDrag={true}
+            zoomOnScroll={true}
+            zoomOnPinch={true}
+            preventScrolling={true}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
+            <Controls position="bottom-left" />
+            <MiniMap position="bottom-right" pannable zoomable />
+          </ReactFlow>
+        </section>
+        {selectedNode && (
+          <form className="page-inspector" onSubmit={handleSavePage}>
+            <div className="page-inspector-heading">
+              <div>
+                <span className="eyebrow">PAGE CARD EDITOR</span>
+                <strong>ページ情報</strong>
+              </div>
+              <button type="button" className="inspector-close" onClick={() => setSelectedNodeId(null)} aria-label="編集パネルを閉じる">×</button>
             </div>
-            <button type="button" className="inspector-close" onClick={() => setSelectedNodeId(null)} aria-label="編集パネルを閉じる">×</button>
-          </div>
-          <div className="page-inspector-fields">
-            <label>ページ番号<input value={pageNumber} onChange={(event) => setPageNumber(event.target.value)} placeholder="例：0" /></label>
-            <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
-            <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
-            <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
-            <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
-              <option value="uninvestigated">未調査</option>
-              <option value="investigating">調査中</option>
-              <option value="completed">調査済み</option>
-            </select></label>
-            <button className="save-page-button" type="submit">変更を保存</button>
-          </div>
-        </form>
-      )}
-
-          nodes={nodes}
-          edges={[]}
-          nodeTypes={nodeTypes}
-          onNodesChange={handleNodesChange}
-          onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
-          onPaneClick={() => setSelectedNodeId(null)}
-          onNodeDragStop={handleNodeDragStop}
-          onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
-          defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
-          fitView={!viewport}
-          fitViewOptions={{ padding: 0.35 }}
-          minZoom={0.2}
-          maxZoom={2.5}
-          nodesConnectable={false}
-          elementsSelectable={true}
-          panOnDrag={true}
-          zoomOnScroll={true}
-          zoomOnPinch={true}
-          preventScrolling={true}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
-          <Controls position="bottom-left" />
-          <MiniMap position="bottom-right" pannable zoomable />
-        </ReactFlow>
-      </section>
+            <div className="page-inspector-fields">
+              <label>ページ番号<input value={pageNumber} onChange={(event) => setPageNumber(event.target.value)} placeholder="例：0" /></label>
+              <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
+              <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
+              <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
+              <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+                <option value="uninvestigated">未調査</option>
+                <option value="investigating">調査中</option>
+                <option value="completed">調査済み</option>
+              </select></label>
+              <button className="save-page-button" type="submit">変更を保存</button>
+            </div>
+          </form>
+        )}
       </div>
       <footer className="canvas-footer">
         <span>ドラッグ：カード移動</span>
