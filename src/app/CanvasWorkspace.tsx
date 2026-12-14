@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   applyNodeChanges,
   Background,
@@ -32,6 +32,16 @@ const statusLabels = {
   investigating: "調査中",
   completed: "調査済み",
 } as const;
+
+function renderMemoPreview(value: string): ReactNode {
+  const pattern = /(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|~~[^~]+~~)/g;
+  return value.split(pattern).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
+    return <span key={index}>{part}</span>;
+  });
+}
 
 function safeExternalUrl(value?: string) {
   if (!value) return null;
@@ -71,7 +81,7 @@ function PageCard({ data }: NodeProps<BoardNode>) {
       ) : (
         <span className="page-card-no-url">URL未登録</span>
       )}
-      {data.memo?.trim() && <p className="page-card-memo-preview">{data.memo}</p>}
+      {data.memo?.trim() && <p className="page-card-memo-preview">{renderMemoPreview(data.memo)}</p>}
       {data.searchWords && data.searchWords.length > 0 && (
         <div className="page-card-tags nodrag nopan" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
           {data.searchWords.slice(0, 5).map((word, index) => <span key={`${word}-${index}`}>{word}</span>)}
@@ -112,6 +122,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [searchWordsText, setSearchWordsText] = useState("");
   const [status, setStatus] = useState<NonNullable<CanvasNodeRecord["status"]>>("uninvestigated");
   const [memo, setMemo] = useState("");
+  const memoTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
 
   useEffect(() => {
@@ -164,6 +175,20 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     }, 450);
     return () => window.clearTimeout(timer);
   }, [memo, selectedNode?.id, selectedNode?.memo, selectedNode?.updatedAt, updateNode]);
+
+  const applyMemoFormat = (marker: "**" | "*" | "~~") => {
+    const textarea = memoTextareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = memo.slice(start, end);
+    const nextMemo = memo.slice(0, start) + marker + selected + marker + memo.slice(end);
+    setMemo(nextMemo);
+    window.setTimeout(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + marker.length, end + marker.length);
+    }, 0);
+  };
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
@@ -268,7 +293,16 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
               <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
               <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
-              <label className="page-inspector-memo">調査メモ<textarea value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} /></label>
+              <div className="page-inspector-memo">
+                <label htmlFor="page-memo-textarea">調査メモ</label>
+                <div className="memo-format-toolbar" aria-label="メモの文字装飾">
+                  <button type="button" title="太字" aria-label="選択範囲を太字にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("**")}><strong>B</strong></button>
+                  <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("*")}><em>I</em></button>
+                  <button type="button" title="取り消し線" aria-label="選択範囲に取り消し線を付ける" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("~~")}><s>S</s></button>
+                  <span>文字を選択してボタンを押すと装飾できます</span>
+                </div>
+                <textarea id="page-memo-textarea" ref={memoTextareaRef} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} />
+              </div>
               <div className="memo-save-status" aria-live="polite">{memoSaveState === "saving" ? "メモを保存中…" : "✓ メモは自動保存されます"}</div>
               <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
                 <option value="uninvestigated">未調査</option>
