@@ -96,6 +96,7 @@ function App() {
         await loadProjects();
       }
 
+      if (!sampleId) throw new Error("サンプルプロジェクトを開けませんでした。");
       await selectProject(sampleId);
       openCanvas(sampleId);
     } catch (error) {
