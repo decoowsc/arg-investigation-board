@@ -15,6 +15,7 @@ interface CanvasState {
   loadNodeImages: (projectId: string, nodeId: string) => Promise<void>;
   addNodeImages: (projectId: string, nodeId: string, files: File[]) => Promise<void>;
   deleteNodeImage: (imageId: string) => Promise<void>;
+  reorderNodeImages: (projectId: string, nodeId: string, draggedId: string, targetId: string) => Promise<void>;
   saveNodePositions: (nodes: CanvasNodeRecord[]) => Promise<void>;
   saveViewport: (projectId: string, viewport: { x: number; y: number; zoom: number }) => Promise<void>;
 }
@@ -155,6 +156,23 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       set((state) => ({ images: state.images.filter((image) => image.id !== imageId), error: null }));
     } catch {
       set({ error: "画像を削除できませんでした。" });
+    }
+  },
+
+  reorderNodeImages: async (projectId, nodeId, draggedId, targetId) => {
+    try {
+      const records = await db.canvasImages.where("nodeId").equals(nodeId).sortBy("order");
+      const fromIndex = records.findIndex((image) => image.id === draggedId);
+      const toIndex = records.findIndex((image) => image.id === targetId);
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+      const [moved] = records.splice(fromIndex, 1);
+      records.splice(toIndex, 0, moved);
+      const reordered = records.map((image, index) => ({ ...image, order: index }));
+      await db.canvasImages.bulkPut(reordered);
+      const images = await db.canvasImages.where("projectId").equals(projectId).sortBy("order");
+      set({ images, error: null });
+    } catch {
+      set({ error: "画像の並べ替えを保存できませんでした。" });
     }
   },
 
