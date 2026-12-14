@@ -385,7 +385,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
       <div className="canvas-workspace-body">
         <section className="canvas-area" aria-label="調査キャンバス">
-          <ReactFlow<BoardNode>
+          <ReactFlow<BoardNode, BoardEdge>
             nodes={nodes}
             edges={edges as BoardEdge[]}
             nodeTypes={nodeTypes}
