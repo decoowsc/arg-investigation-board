@@ -870,3 +870,31 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
 @media (min-width: 761px) {
   .canvas-workspace-body .canvas-area { min-width: 0; }
 }
+
+
+/* Project dashboard dark mode, sharing the saved workspace preference. */
+.app-header-actions { display: flex; align-items: center; gap: 14px; }
+.app-shell.theme-dark { background: #171b22; color: #e5e9f0; }
+.theme-dark .brand, .theme-dark .brand h1, .theme-dark .workspace h2,
+.theme-dark .section-description, .theme-dark .selected-project h3 { color: #e5e9f0; }
+.theme-dark .version-label, .theme-dark .app-footer,
+.theme-dark .project-card-copy small, .theme-dark .selected-project p { color: #9eacbe; }
+.theme-dark .workspace, .theme-dark .project-card, .theme-dark .selected-project,
+.theme-dark .empty-state {
+  border-color: #394352; background: #252e3a; color: #e2e8f0;
+}
+.theme-dark .project-main { color: #e2e8f0; }
+.theme-dark .project-actions { border-color: #394352; }
+.theme-dark .project-actions button { color: #c0cada; }
+.theme-dark .create-project input {
+  border-color: #414d5e; background: #1d2530; color: #e2e8f0;
+}
+.theme-dark .create-project button, .theme-dark .open-canvas-button {
+  background: #dce4ef; color: #202733;
+}
+.theme-dark .project-card.is-active { border-color: #71829a; }
+.theme-dark .active-label, .theme-dark .project-count { background: #354152; color: #d1dbea; }
+@media (max-width: 640px) {
+  .app-header-actions { gap: 7px; flex-direction: column; align-items: flex-end; }
+  .app-header-actions .version-label { font-size: 7px; }
+}
