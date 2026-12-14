@@ -1058,6 +1058,14 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
 .theme-dark .memo-save-status { color: #b4c0cf; }
 
 @media (max-width: 760px) {
+  .canvas-workspace-body { position: relative; }
+  .page-index-sidebar {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 8px;
+    height: auto;
+  }
   .page-index-sidebar.is-open { width: 190px; }
   .page-index-sidebar.is-closed { width: 30px; }
   .page-index-tab { flex-basis: 30px; }
