@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useProjectStore } from "../stores/projectStore";
+import CanvasWorkspace from "./CanvasWorkspace";
 
 function App() {
   const {
@@ -14,6 +15,7 @@ function App() {
     selectProject,
   } = useProjectStore();
   const [newProjectName, setNewProjectName] = useState("");
+  const [showCanvas, setShowCanvas] = useState(false);
   const activeProject = projects.find((project) => project.id === activeProjectId);
 
   useEffect(() => {
@@ -24,6 +26,7 @@ function App() {
     event.preventDefault();
     await createProject(newProjectName);
     if (!useProjectStore.getState().error) setNewProjectName("");
+    setShowCanvas(false);
   };
 
   const handleRename = async (id: string, currentName: string) => {
@@ -36,8 +39,21 @@ function App() {
     const confirmed = window.confirm(
       `「${name}」を削除しますか？\nこの操作は取り消せません。`,
     );
-    if (confirmed) await deleteProject(id);
+    if (confirmed) {
+      await deleteProject(id);
+      setShowCanvas(false);
+    }
   };
+
+  if (showCanvas && activeProject) {
+    return (
+      <CanvasWorkspace
+        projectId={activeProject.id}
+        projectName={activeProject.name}
+        onBack={() => setShowCanvas(false)}
+      />
+    );
+  }
 
   return (
     <main className="app-shell">
@@ -49,7 +65,7 @@ function App() {
             <p>ARG調査を、ひとつのキャンバスに。</p>
           </div>
         </a>
-        <span className="version-label">EARLY DEVELOPMENT · PHASE 1</span>
+        <span className="version-label">EARLY DEVELOPMENT · PHASE 2</span>
       </header>
 
       <section className="workspace">
@@ -119,9 +135,11 @@ function App() {
             <div>
               <p className="eyebrow">CURRENT PROJECT</p>
               <h3>{activeProject.name}</h3>
-              <p>プロジェクトの保存領域を準備できました。次の段階で調査キャンバスを追加します。</p>
+              <p>このプロジェクト専用の調査キャンバスを開けます。</p>
             </div>
-            <span className="local-label"><span /> LOCAL</span>
+            <button className="open-canvas-button" type="button" onClick={() => setShowCanvas(true)}>
+              キャンバスを開く →
+            </button>
           </section>
         )}
       </section>
