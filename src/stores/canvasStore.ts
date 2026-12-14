@@ -135,6 +135,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
   addNode: async (projectId) => {
     try {
+      await captureSnapshot(projectId);
       const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
       const node = createNode(
         projectId,
