@@ -1506,7 +1506,7 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   padding: 10px 12px;
   border: 2px solid color-mix(in srgb, var(--group-color) 88%, #718096);
   border-radius: 13px;
-  background: color-mix(in srgb, var(--group-color) 14%, white);
+  background: color-mix(in srgb, var(--group-color) 14%, transparent);
   box-shadow: none;
   pointer-events: none;
 }
