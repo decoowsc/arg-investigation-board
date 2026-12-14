@@ -105,7 +105,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       : get().activeProjectId;
 
     try {
-      await db.transaction("rw", db.projects, db.appSettings, db.canvasNodes, db.canvasViewports, db.canvasImages, db.canvasEdges, async () => {
+      await db.transaction("rw", [db.projects, db.appSettings, db.canvasNodes, db.canvasViewports, db.canvasImages, db.canvasEdges], async () => {
         await db.projects.delete(id);
         await db.canvasNodes.where("projectId").equals(id).delete();
         await db.canvasViewports.delete(id);
