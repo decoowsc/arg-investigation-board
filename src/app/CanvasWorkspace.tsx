@@ -138,6 +138,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     loadNodeImages,
     addNodeImages,
     deleteNodeImage,
+    reorderNodeImages,
     viewport,
     isLoading,
     error,
@@ -395,7 +396,24 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <button type="button" className="add-page-images" onClick={() => imageInputRef.current?.click()}>＋ 画像を追加</button>
                 <div className="page-images-grid">
                   {images.filter((image) => image.nodeId === selectedNode.id).map((image) =>
-                    <div className="page-image-item" key={image.id}>
+                    <div
+                      className="page-image-item"
+                      key={image.id}
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData("text/plain", image.id);
+                        event.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const draggedId = event.dataTransfer.getData("text/plain");
+                        if (draggedId && draggedId !== image.id) void reorderNodeImages(projectId, selectedNode.id, draggedId, image.id);
+                      }}
+                    >
                       <StoredImageThumbnail image={image} onClick={() => setPreviewImage(image)} />
                       <button type="button" className="delete-page-image" aria-label={image.name + "を削除"} onClick={() => void deleteNodeImage(image.id)}>×</button>
                       <span title={image.name}>{image.name}</span>
