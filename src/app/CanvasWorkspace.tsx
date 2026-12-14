@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   applyNodeChanges,
   Background,
@@ -174,7 +174,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     void saveNodePositions(records);
   };
 
-  const handleSavePage = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSavePage = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedNode) return;
     void updateNode({
