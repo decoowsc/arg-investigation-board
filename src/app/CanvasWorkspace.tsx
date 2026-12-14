@@ -170,7 +170,7 @@ function GroupFrame({ data }: NodeProps<BoardNode>) {
   return (
     <div className="group-frame-content" style={{ "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties}>
       <span
-        className="group-frame-title"
+        className="group-frame-title nodrag nopan"
         title="ダブルクリックでグループを編集"
         onDoubleClick={(event) => {
           event.stopPropagation();
@@ -328,7 +328,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         height: bottom - top + paddingTop + paddingBottom,
         zIndex: 0,
         draggable: true,
-        dragHandle: ".group-frame-title",
+        dragHandle: ".group-frame-content",
         selectable: false,
         connectable: false,
         focusable: false,
