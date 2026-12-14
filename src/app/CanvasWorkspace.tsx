@@ -23,6 +23,7 @@ interface CardData extends Record<string, unknown> {
   searchWords?: string[];
   status?: "uninvestigated" | "investigating" | "completed";
   memo?: string;
+  images?: CanvasImageRecord[];
 }
 
 type BoardNode = Node<CardData, "board" | "page">;
@@ -34,10 +35,9 @@ const statusLabels = {
 } as const;
 
 function renderMemoPreview(value: string): ReactNode {
-  const pattern = /(\*\*[^*]+\*\*|_[^_\n]+_|\*[^*]+\*|~~[^~]+~~)/g;
+  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~)/g;
   return value.split(pattern).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    if ((part.startsWith("_") && part.endsWith("_")) || (part.startsWith("*") && part.endsWith("*"))) return <em key={index}>{part.slice(1, -1)}</em>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
     return <span key={index}>{part}</span>;
   });
@@ -63,6 +63,16 @@ function safeExternalUrl(value?: string) {
   } catch {
     return null;
   }
+}
+
+function CardImagePreview({ image }: { image: CanvasImageRecord }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(image.blob);
+    setSrc(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [image]);
+  return src ? <img src={src} alt={image.name} /> : null;
 }
 
 function TemporaryCard({ data }: NodeProps<BoardNode>) {
@@ -94,6 +104,14 @@ function PageCard({ data }: NodeProps<BoardNode>) {
         <span className="page-card-no-url">URL未登録</span>
       )}
       {data.memo?.trim() && <p className="page-card-memo-preview">{renderMemoPreview(data.memo)}</p>}
+      {data.images && data.images.length > 0 && (
+        <div className="page-card-image-preview nodrag nopan">
+          {data.images.slice(0, 4).map((image) => (
+            <div className="page-card-image" key={image.id}><CardImagePreview image={image} /></div>
+          ))}
+          {data.images.length > 4 && <span className="page-card-image-more">+{data.images.length - 4}</span>}
+        </div>
+      )}
       {data.searchWords && data.searchWords.length > 0 && (
         <div className="page-card-tags nodrag nopan" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
           {data.searchWords.slice(0, 5).map((word, index) => <span key={`${word}-${index}`}>{word}</span>)}
@@ -164,9 +182,10 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           searchWords: node.searchWords,
           status: node.status,
           memo: node.memo,
+          images: images.filter((image) => image.nodeId === node.id),
         },
       })),
-    [storedNodes, projectId],
+    [storedNodes, images, projectId],
   );
 
   useEffect(() => {
@@ -196,7 +215,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     return () => window.clearTimeout(timer);
   }, [memo, selectedNode?.id, selectedNode?.memo, selectedNode?.updatedAt, updateNode]);
 
-  const applyMemoFormat = (marker: "**" | "_" | "~~") => {
+  const applyMemoFormat = (marker: "**" | "~~") => {
     const textarea = memoTextareaRef.current;
     if (!textarea) return;
     const start = textarea.selectionStart;
@@ -333,7 +352,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <label htmlFor="page-memo-textarea">調査メモ</label>
                 <div className="memo-format-toolbar" aria-label="メモの文字装飾">
                   <button type="button" title="太字" aria-label="選択範囲を太字にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("**")}><strong>B</strong></button>
-                  <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("_")}><em>I</em></button>
                   <button type="button" title="取り消し線" aria-label="選択範囲に取り消し線を付ける" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("~~")}><s>S</s></button>
                   <span>文字を選択してボタンを押すと装飾できます</span>
                 </div>
