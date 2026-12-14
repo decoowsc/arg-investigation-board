@@ -235,11 +235,11 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           searchWords: node.searchWords,
           status: node.status,
           memo: node.memo,
-          cardColor: node.cardColor,
+          cardColor: node.id === selectedNodeId ? cardColor : node.cardColor,
           images: images.filter((image) => image.nodeId === node.id),
         },
       })),
-    [storedNodes, images, projectId],
+    [storedNodes, images, projectId, selectedNodeId, cardColor],
   );
 
   useEffect(() => {
@@ -259,16 +259,37 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setMemo(selectedNode.memo ?? "");
     setCardColor(selectedNode.cardColor ?? "default");
     setMemoSaveState("saved");
-  }, [selectedNode?.id, selectedNode?.updatedAt]);
+  }, [selectedNode?.id]);
 
   useEffect(() => {
-    if (!selectedNode || memo === (selectedNode.memo ?? "")) return;
+    if (!selectedNode) return;
+    const nextSearchWords = searchWordsText.split(/[,，\n]/).map((word) => word.trim()).filter(Boolean);
+    const currentSearchWords = selectedNode.searchWords ?? [];
+    const changed =
+      pageNumber !== (selectedNode.pageNumber ?? "") ||
+      (title.trim() || "タイトル未設定") !== selectedNode.title ||
+      url !== (selectedNode.url ?? "") ||
+      JSON.stringify(nextSearchWords) !== JSON.stringify(currentSearchWords) ||
+      status !== (selectedNode.status ?? "uninvestigated") ||
+      memo !== (selectedNode.memo ?? "") ||
+      cardColor !== (selectedNode.cardColor ?? "default");
+    if (!changed) return;
+
     setMemoSaveState("saving");
     const timer = window.setTimeout(() => {
-      void updateNode({ ...selectedNode, memo }).then(() => setMemoSaveState("saved"));
-    }, 450);
+      void updateNode({
+        ...selectedNode,
+        pageNumber: pageNumber.trim(),
+        title: title.trim() || "タイトル未設定",
+        url: url.trim(),
+        searchWords: nextSearchWords,
+        status,
+        memo,
+        cardColor,
+      }).then(() => setMemoSaveState("saved"));
+    }, 350);
     return () => window.clearTimeout(timer);
-  }, [memo, selectedNode?.id, selectedNode?.memo, selectedNode?.updatedAt, updateNode]);
+  }, [selectedNode?.id, selectedNode?.updatedAt, pageNumber, title, url, searchWordsText, status, memo, cardColor, updateNode]);
 
   const applyMemoFormat = (marker: "**" | "~~") => {
     const textarea = memoTextareaRef.current;
@@ -571,8 +592,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       <div className="canvas-workspace-body">
         <aside className={`page-index-sidebar${pageListOpen ? " is-open" : " is-closed"}`}>
           <button type="button" className="page-index-tab" onClick={() => setPageListOpen((open) => !open)} aria-expanded={pageListOpen}>
-            <span aria-hidden="true">{pageListOpen ? "‹" : "›"}</span>
-            <span>ページ一覧</span>
+            <span>一覧</span>
+            <span aria-hidden="true">↓</span>
           </button>
           {pageListOpen && <div className="page-index-panel">
             <div className="page-index-heading">
