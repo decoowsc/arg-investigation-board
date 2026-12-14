@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
 import {
   applyNodeChanges,
   Background,
@@ -239,7 +239,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     event.target.value = "";
   };
 
-  const handleImageDrop = (event: React.DragEvent<HTMLElement>) => {
+  const handleImageDrop = (event: ReactDragEvent<HTMLElement>) => {
     event.preventDefault();
     if (!selectedNode) return;
     addImageFiles(Array.from(event.dataTransfer.files));
