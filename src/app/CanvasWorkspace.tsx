@@ -13,6 +13,7 @@ import {
   ReactFlow,
   type Node,
   type NodeProps,
+  type ReactFlowInstance,
   type NodeChange,
   type Edge,
   type EdgeChange,
@@ -32,6 +33,7 @@ interface CardData extends Record<string, unknown> {
   searchWords?: string[];
   status?: "uninvestigated" | "investigating" | "completed";
   memo?: string;
+  cardColor?: CanvasNodeRecord["cardColor"];
   images?: CanvasImageRecord[];
 }
 
@@ -114,7 +116,7 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
       }} />
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
-      <article className="page-card">
+      <article className={`page-card page-card-color-${data.cardColor ?? "default"}`}>
       <div className="page-card-topline">
         <span className="page-card-number">PAGE {data.pageNumber || "—"}</span>
         <span className={`page-status page-status-${status}`}>{statusLabels[status]}</span>
@@ -192,6 +194,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [previewImageUrl, setPreviewImageUrl] = useState("");
   const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
   const [darkMode, setDarkMode] = useState(false);
+  const [pageListOpen, setPageListOpen] = useState(true);
+  const [cardColor, setCardColor] = useState<NonNullable<CanvasNodeRecord["cardColor"]>>("default");
+  const flowInstanceRef = useRef<ReactFlowInstance<BoardNode, BoardEdge> | null>(null);
 
   useEffect(() => {
     void loadCanvas(projectId);
@@ -230,6 +235,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           searchWords: node.searchWords,
           status: node.status,
           memo: node.memo,
+          cardColor: node.cardColor,
           images: images.filter((image) => image.nodeId === node.id),
         },
       })),
@@ -251,6 +257,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setSearchWordsText((selectedNode.searchWords ?? []).join(", "));
     setStatus(selectedNode.status ?? "uninvestigated");
     setMemo(selectedNode.memo ?? "");
+    setCardColor(selectedNode.cardColor ?? "default");
     setMemoSaveState("saved");
   }, [selectedNode?.id, selectedNode?.updatedAt]);
 
@@ -506,8 +513,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     return () => window.removeEventListener("keydown", handleUndoShortcut);
   }, [projectId, undo]);
 
-  const handleSavePage = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const saveCurrentPage = () => {
     if (!selectedNode) return;
     void updateNode({
       ...selectedNode,
@@ -516,8 +522,25 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       url: url.trim(),
       searchWords: searchWordsText.split(/[,，\n]/).map((word) => word.trim()).filter(Boolean),
       status,
+      memo,
+      cardColor,
     });
   };
+
+  const handleSavePage = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    saveCurrentPage();
+  };
+
+  useEffect(() => {
+    const handleSaveShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+      event.preventDefault();
+      saveCurrentPage();
+    };
+    window.addEventListener("keydown", handleSaveShortcut);
+    return () => window.removeEventListener("keydown", handleSaveShortcut);
+  }, [selectedNode, pageNumber, title, url, searchWordsText, status, memo, cardColor]);
 
   if (isLoading) {
     return <main className="canvas-loading">キャンバスを読み込んでいます…</main>;
@@ -546,11 +569,48 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       {error && <p className="error-message canvas-error" role="alert">{error}</p>}
 
       <div className="canvas-workspace-body">
+        <aside className={`page-index-sidebar${pageListOpen ? " is-open" : " is-closed"}`}>
+          <button type="button" className="page-index-tab" onClick={() => setPageListOpen((open) => !open)} aria-expanded={pageListOpen}>
+            <span aria-hidden="true">{pageListOpen ? "‹" : "›"}</span>
+            <span>ページ一覧</span>
+          </button>
+          {pageListOpen && <div className="page-index-panel">
+            <div className="page-index-heading">
+              <strong>ページ一覧</strong>
+              <span>{storedNodes.filter((node) => node.projectId === projectId && node.kind === "page").length} 件</span>
+            </div>
+            <div className="page-index-items">
+              {[...storedNodes]
+                .filter((node) => node.projectId === projectId && node.kind === "page")
+                .sort((a, b) => {
+                  const an = Number(a.pageNumber); const bn = Number(b.pageNumber);
+                  if (Number.isFinite(an) && Number.isFinite(bn) && an !== bn) return an - bn;
+                  return (a.pageNumber ?? "").localeCompare(b.pageNumber ?? "", "ja", { numeric: true });
+                })
+                .map((node) => {
+                  const firstLine = (node.memo ?? node.description ?? "").split(/\\r?\\n/).find((line) => line.trim()) ?? "";
+                  const firstImage = images.find((image) => image.nodeId === node.id);
+                  return <button type="button" key={node.id} className={`page-index-item${selectedNodeId === node.id ? " is-active" : ""}`} onClick={() => {
+                    setSelectedNodeId(node.id);
+                    flowInstanceRef.current?.fitView({ nodes: [{ id: node.id }], duration: 350, padding: 0.55 });
+                  }}>
+                    <span className="page-index-number">{node.pageNumber || "—"}</span>
+                    <span className="page-index-main">
+                      <strong>{node.title || "タイトル未設定"}</strong>
+                      {firstLine && <small>{firstLine}</small>}
+                    </span>
+                    {firstImage && <span className="page-index-image"><CardImagePreview image={firstImage} /></span>}
+                  </button>;
+                })}
+            </div>
+          </div>}
+        </aside>
         <section className="canvas-area" aria-label="調査キャンバス">
           <ReactFlow<BoardNode, BoardEdge>
             nodes={nodes}
             edges={edges as BoardEdge[]}
             nodeTypes={nodeTypes}
+            onInit={(instance) => { flowInstanceRef.current = instance; }}
             onNodesChange={handleNodesChange}
             onEdgesChange={handleEdgesChange}
             onConnect={handleConnect}
@@ -589,6 +649,16 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
               <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
               <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
+              <label>カードの色
+                <select value={cardColor} onChange={(event) => setCardColor(event.target.value as typeof cardColor)}>
+                  <option value="default">標準</option>
+                  <option value="blue">ブルー</option>
+                  <option value="mint">ミント</option>
+                  <option value="yellow">イエロー</option>
+                  <option value="pink">ピンク</option>
+                  <option value="purple">パープル</option>
+                </select>
+              </label>
               <div className="page-inspector-memo">
                 <label htmlFor="page-memo-textarea">調査メモ</label>
                 <div className="memo-format-toolbar" aria-label="メモの文字装飾">
