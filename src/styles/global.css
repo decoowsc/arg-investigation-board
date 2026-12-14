@@ -561,3 +561,30 @@ button { cursor: pointer; }
   }
 }
 
+
+
+/* Phase 4: per-page memo editor */
+.page-inspector-fields .page-inspector-memo textarea {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid #e1e5eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #29313d;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.page-inspector-fields .page-inspector-memo textarea:focus {
+  border-color: #8793a5;
+  outline: 2px solid rgb(104 116 135 / 12%);
+}
+.memo-save-status {
+  margin-top: -7px;
+  color: #7d8795;
+  font-size: 9px;
+  font-weight: 500;
+}
