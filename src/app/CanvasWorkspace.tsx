@@ -41,7 +41,7 @@ interface CardData extends Record<string, unknown> {
   groupColor?: string;
 }
 
-type BoardNode = Node<CardData, "board" | "page">;
+type BoardNode = Node<CardData, "board" | "page" | "group">;
 type BoardEdge = Edge & CanvasEdgeRecord;
 
 const formatBytes = (bytes: number) => {
@@ -111,11 +111,7 @@ function TemporaryCard({ data, selected, id }: NodeProps<BoardNode>) {
       }} />
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
-      <article
-        className={`board-card${data.groupId ? " page-card-grouped" : ""}`}
-        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties : undefined}
-      >
-      {data.groupId && <div className="page-card-group-label">{data.groupName || "グループ"}</div>}
+      <article className="board-card">
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
       <h3>{data.title}</h3>
       {data.description && <p>{data.description}</p>}
@@ -135,11 +131,7 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
       }} />
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
-      <article
-        className={`page-card page-card-color-${data.cardColor ?? "default"}${data.groupId ? " page-card-grouped" : ""}`}
-        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties : undefined}
-      >
-      {data.groupId && <div className="page-card-group-label">{data.groupName || "グループ"}</div>}
+      <article className={`page-card page-card-color-${data.cardColor ?? "default"}`}>
       <div className="page-card-topline">
         <span className="page-card-number">PAGE {data.pageNumber || "—"}</span>
         <span className={`page-status page-status-${status}`}>{statusLabels[status]}</span>
@@ -172,7 +164,15 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
   );
 }
 
-const nodeTypes = { board: TemporaryCard, page: PageCard };
+function GroupFrame({ data }: NodeProps<BoardNode>) {
+  return (
+    <div className="group-frame-content" style={{ "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties}>
+      <span>{data.groupName || "グループ"}</span>
+    </div>
+  );
+}
+
+const nodeTypes = { board: TemporaryCard, page: PageCard, group: GroupFrame };
 
 interface CanvasWorkspaceProps {
   projectId: string;
@@ -270,34 +270,64 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     void db.appSettings.put({ key: "darkMode", value: String(next) });
   };
 
-  const convertedNodes = useMemo(
-    () => storedNodes
-      .filter((node) => node.projectId === projectId)
-      .map((node): BoardNode => ({
-        id: node.id,
-        type: node.kind === "page" ? "page" : "board",
-        position: node.position,
-        width: node.width,
-        height: node.height,
-        style: { width: node.width ?? (node.kind === "page" ? 270 : 250), height: node.height },
-        data: {
-          title: node.title,
-          description: node.description,
-          kind: node.kind,
-          pageNumber: node.pageNumber,
-          url: node.url,
-          searchWords: node.searchWords,
-          status: node.status,
-          memo: node.memo,
-          cardColor: node.id === selectedNodeId ? cardColor : node.cardColor,
-          groupId: node.groupId,
-          groupName: node.groupName,
-          groupColor: node.groupColor,
-          images: images.filter((image) => image.nodeId === node.id),
-        },
-      })),
-    [storedNodes, images, projectId, selectedNodeId, cardColor],
-  );
+  const convertedNodes = useMemo(() => {
+    const projectNodes = storedNodes.filter((node) => node.projectId === projectId);
+    const cards: BoardNode[] = projectNodes.map((node) => ({
+      id: node.id,
+      type: node.kind === "page" ? "page" : "board",
+      position: node.position,
+      width: node.width,
+      height: node.height,
+      style: { width: node.width ?? (node.kind === "page" ? 270 : 250), height: node.height },
+      data: {
+        title: node.title,
+        description: node.description,
+        kind: node.kind,
+        pageNumber: node.pageNumber,
+        url: node.url,
+        searchWords: node.searchWords,
+        status: node.status,
+        memo: node.memo,
+        cardColor: node.id === selectedNodeId ? cardColor : node.cardColor,
+        groupId: node.groupId,
+        groupName: node.groupName,
+        groupColor: node.groupColor,
+        images: images.filter((image) => image.nodeId === node.id),
+      },
+    }));
+    const groups = new Map<string, CanvasNodeRecord[]>();
+    projectNodes.forEach((node) => {
+      if (!node.groupId) return;
+      const members = groups.get(node.groupId) ?? [];
+      members.push(node);
+      groups.set(node.groupId, members);
+    });
+    const frames: BoardNode[] = Array.from(groups.entries()).map(([groupId, members]) => {
+      const left = Math.min(...members.map((node) => node.position.x));
+      const top = Math.min(...members.map((node) => node.position.y));
+      const right = Math.max(...members.map((node) => node.position.x + (node.width ?? (node.kind === "page" ? 270 : 250))));
+      const bottom = Math.max(...members.map((node) => node.position.y + (node.height ?? (node.kind === "page" ? 170 : 130))));
+      const paddingX = 22;
+      const paddingTop = 38;
+      const paddingBottom = 22;
+      const first = members[0];
+      return {
+        id: `group-frame-${groupId}`,
+        type: "group",
+        position: { x: left - paddingX, y: top - paddingTop },
+        width: right - left + paddingX * 2,
+        height: bottom - top + paddingTop + paddingBottom,
+        zIndex: -1,
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        focusable: false,
+        style: { width: right - left + paddingX * 2, height: bottom - top + paddingTop + paddingBottom, pointerEvents: "none" as const },
+        data: { title: "", description: "", groupName: first.groupName, groupColor: first.groupColor },
+      };
+    });
+    return [...frames, ...cards];
+  }, [storedNodes, images, projectId, selectedNodeId, cardColor]);
 
   useEffect(() => {
     setNodes(convertedNodes);
@@ -732,7 +762,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           </div>
         </div>
         <div className="canvas-toolbar-actions">
-          <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
           {storageInfo && <div className="storage-usage-indicator" title="このプロジェクトのおおよその保存容量">
         このプロジェクト：{formatBytes(storageInfo.projectBytes)}
         {storageInfo.usage !== undefined && storageInfo.quota ? <>
@@ -740,6 +769,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           {storageInfo.usage / storageInfo.quota >= 0.8 && <strong className="storage-warning"> 保存容量が残り少なくなっています</strong>}
         </> : null}
       </div>}
+          <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleUndo()} title="Ctrl+Z">↶ 元に戻す</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleExportProject()}>JSON書き出し</button>
           <button className="theme-toggle-button" type="button" onClick={() => importInputRef.current?.click()}>JSON読み込み</button>
