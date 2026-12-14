@@ -4,6 +4,12 @@ export interface CanvasNodeRecord {
   position: { x: number; y: number };
   title: string;
   description: string;
+  /** Missing on older records; treated as a temporary card for compatibility. */
+  kind?: "page" | "temporary";
+  pageNumber?: string;
+  url?: string;
+  searchWords?: string[];
+  status?: "uninvestigated" | "investigating" | "completed";
   createdAt: number;
   updatedAt: number;
 }
