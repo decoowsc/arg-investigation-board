@@ -9,9 +9,25 @@ interface CanvasState {
   error: string | null;
   loadCanvas: (projectId: string) => Promise<void>;
   addNode: (projectId: string) => Promise<void>;
+  addPageNode: (projectId: string) => Promise<void>;
+  updateNode: (node: CanvasNodeRecord) => Promise<void>;
   saveNodePositions: (nodes: CanvasNodeRecord[]) => Promise<void>;
   saveViewport: (projectId: string, viewport: { x: number; y: number; zoom: number }) => Promise<void>;
 }
+
+const createNode = (projectId: string, position: { x: number; y: number }, title: string, description: string): CanvasNodeRecord => {
+  const now = Date.now();
+  return {
+    id: crypto.randomUUID(),
+    projectId,
+    position,
+    title,
+    description,
+    kind: "temporary",
+    createdAt: now,
+    updatedAt: now,
+  };
+};
 
 export const useCanvasStore = create<CanvasState>((set, get) => ({
   nodes: [],
@@ -33,16 +49,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
           nodes = nodes.filter((node) => !duplicateIds.includes(node.id));
         }
         if (nodes.length === 0) {
-        const now = Date.now();
-        const welcomeNode: CanvasNodeRecord = {
-          id: crypto.randomUUID(),
-          projectId,
-          position: { x: 120, y: 100 },
-          title: "キャンバスへようこそ",
-          description: "カードをドラッグして自由に配置できます。背景をドラッグすると移動、ホイールやピンチ操作で拡大・縮小できます。",
-          createdAt: now,
-          updatedAt: now,
-        };
+          const welcomeNode = createNode(
+            projectId,
+            { x: 120, y: 100 },
+            "キャンバスへようこそ",
+            "「ページカードを追加」からARGのページを登録できます。",
+          );
           await db.canvasNodes.add(welcomeNode);
           nodes = [welcomeNode];
         }
@@ -57,20 +69,54 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   addNode: async (projectId) => {
     try {
-      const now = Date.now();
-      const node: CanvasNodeRecord = {
-        id: crypto.randomUUID(),
+      const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
+      const node = createNode(
         projectId,
-        position: { x: 150 + get().nodes.length * 34, y: 170 + get().nodes.length * 34 },
-        title: "仮カード",
-        description: "キャンバスの配置・移動を確認するためのカードです。",
-        createdAt: now,
-        updatedAt: now,
-      };
+        { x: 150 + currentNodes.length * 34, y: 170 + currentNodes.length * 34 },
+        "仮カード",
+        "キャンバスの配置・移動を確認するためのカードです。",
+      );
       await db.canvasNodes.add(node);
-      set((state) => ({ nodes: [...state.nodes, node], error: null }));
+      set((state) => ({ nodes: [...state.nodes.filter((item) => item.projectId === projectId), node], error: null }));
     } catch {
       set({ error: "カードを追加できませんでした。" });
+    }
+  },
+
+  addPageNode: async (projectId) => {
+    try {
+      const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
+      const pageCount = currentNodes.filter((node) => node.kind === "page").length;
+      const node: CanvasNodeRecord = {
+        ...createNode(
+          projectId,
+          { x: 180 + currentNodes.length * 36, y: 140 + currentNodes.length * 36 },
+          "新しいページ",
+          "",
+        ),
+        kind: "page",
+        pageNumber: String(pageCount + 1),
+        url: "",
+        searchWords: [],
+        status: "uninvestigated",
+      };
+      await db.canvasNodes.add(node);
+      set((state) => ({ nodes: [...state.nodes.filter((item) => item.projectId === projectId), node], error: null }));
+    } catch {
+      set({ error: "ページカードを追加できませんでした。" });
+    }
+  },
+
+  updateNode: async (node) => {
+    try {
+      const updated = { ...node, updatedAt: Date.now() };
+      await db.canvasNodes.put(updated);
+      set((state) => ({
+        nodes: state.nodes.map((item) => item.id === updated.id ? updated : item),
+        error: null,
+      }));
+    } catch {
+      set({ error: "ページ情報を保存できませんでした。" });
     }
   },
 
@@ -86,7 +132,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         return update ? { ...current, position: update.position, updatedAt } : current;
       });
       await db.canvasNodes.bulkPut(records);
-      set({ nodes: records, error: null });
+      set((state) => ({
+        nodes: state.nodes.map((item) => item.projectId === projectId
+          ? records.find((record) => record.id === item.id) ?? item
+          : item),
+        error: null,
+      }));
     } catch {
       set({ error: "カードの位置を保存できませんでした。" });
     }
