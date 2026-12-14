@@ -1363,3 +1363,9 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .canvas-toolbar-actions .theme-toggle-button { padding: 7px 8px; font-size: 8px; }
   .canvas-footer { padding-top: 7px; }
 }
+
+.theme-dark .dashboard-workspace { border: 0; background: transparent; }
+@media (max-width: 760px) {
+  .canvas-area .react-flow { height: 100%; min-height: 0; }
+  .canvas-workspace-body .canvas-area { overflow: hidden; }
+}
