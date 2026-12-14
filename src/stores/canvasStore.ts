@@ -122,7 +122,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     try {
       await captureSnapshot(projectId);
       const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
-      const pageCount = currentNodes.filter((node) => node.kind === "page").length;
+      const existingPageNumbers = currentNodes
+        .filter((node) => node.kind === "page")
+        .map((node) => node.pageNumber?.trim() ?? "")
+        .filter((value) => /^\\d+$/.test(value))
+        .map(Number);
+      const nextPageNumber = Math.max(0, ...existingPageNumbers) + 1;
       const node: CanvasNodeRecord = {
         ...createNode(
           projectId,
@@ -131,7 +136,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
           "",
         ),
         kind: "page",
-        pageNumber: String(pageCount + 1),
+        pageNumber: String(nextPageNumber),
         url: "",
         searchWords: [],
         status: "uninvestigated",
