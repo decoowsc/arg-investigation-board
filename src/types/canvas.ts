@@ -36,3 +36,16 @@ export interface CanvasImageRecord {
   order: number;
   createdAt: number;
 }
+
+
+/** A connection between two canvas cards, stored per project. */
+export interface CanvasEdgeRecord {
+  id: string;
+  projectId: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+  type?: string;
+  animated?: boolean;
+}
