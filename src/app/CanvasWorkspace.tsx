@@ -112,7 +112,11 @@ function TemporaryCard({ data, selected, id }: NodeProps<BoardNode>) {
       }} />
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
-      <article className="board-card">
+      <article
+        className={`board-card${data.groupId ? " page-card-grouped" : ""}`}
+        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as React.CSSProperties : undefined}
+      >
+      {data.groupId && <div className="page-card-group-label">{data.groupName || "グループ"}</div>}
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
       <h3>{data.title}</h3>
       {data.description && <p>{data.description}</p>}
@@ -357,6 +361,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     window.setTimeout(() => {
       textarea.focus();
       textarea.setSelectionRange(start + marker.length, end + marker.length);
+      memoSelectionRef.current = { start: start + marker.length, end: end + marker.length };
     }, 0);
   };
 
@@ -530,7 +535,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")
       )) return;
       event.preventDefault();
-      void handleDeleteSelectedNode();
+      if (selectedNodeIds.length >= 2) void handleDeleteMultiple();
+      else void handleDeleteSelectedNode();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -896,7 +902,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                   <button type="button" title="太字" aria-label="選択範囲を太字にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("**")}><strong>B</strong></button>
                   <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("*")}><em>I</em></button>
                   <button type="button" title="取り消し線" aria-label="選択範囲に取り消し線を付ける" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("~~")}><s>S</s></button>
-                  <select aria-label="選択範囲の文字色" defaultValue="" onMouseDown={(event) => event.preventDefault()} onChange={(event) => { if (event.target.value) applyMemoColor(event.target.value); event.target.value = ""; }}>
+                  <select aria-label="選択範囲の文字色" defaultValue="" onChange={(event) => { if (event.target.value) applyMemoColor(event.target.value); event.target.value = ""; }}>
                     <option value="">文字色</option><option value="#263b59">ネイビー</option><option value="#2563eb">ブルー</option><option value="#16845b">グリーン</option><option value="#b7791f">オレンジ</option><option value="#d1436f">ピンク</option><option value="#805ad5">パープル</option><option value="#d14343">レッド</option>
                   </select>
                   <span>文字を選択して装飾・色を変更</span>
