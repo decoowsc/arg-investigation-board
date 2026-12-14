@@ -47,10 +47,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   createProject: async (rawName) => {
-    const name = normalizeName(rawName);
-    if (!name) {
-      set({ error: "プロジェクト名を入力してください。" });
-      return;
+    const requestedName = normalizeName(rawName);
+    const existingNames = new Set(get().projects.map((project) => project.name));
+    let name = requestedName || "新規プロジェクト";
+    if (!requestedName) {
+      let suffix = 1;
+      while (existingNames.has(name)) {
+        name = `新規プロジェクト (${suffix})`;
+        suffix += 1;
+      }
     }
 
     try {
