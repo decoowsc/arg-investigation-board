@@ -349,7 +349,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     return () => window.clearTimeout(timer);
   }, [selectedNode?.id, selectedNode?.updatedAt, pageNumber, title, url, searchWordsText, status, memo, cardColor, updateNode]);
 
-  const applyMemoFormat = (marker: "**" | "~~" | "*") => {
+  const applyMemoFormat = (marker: "**" | "~~") => {
     const textarea = memoTextareaRef.current;
     if (!textarea) return;
     const start = textarea.selectionStart;
@@ -900,7 +900,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <label htmlFor="page-memo-textarea">調査メモ</label>
                 <div className="memo-format-toolbar" aria-label="メモの文字装飾">
                   <button type="button" title="太字" aria-label="選択範囲を太字にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("**")}><strong>B</strong></button>
-                  <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("*")}><em>I</em></button>
                   <button type="button" title="取り消し線" aria-label="選択範囲に取り消し線を付ける" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("~~")}><s>S</s></button>
                   <select aria-label="選択範囲の文字色" defaultValue="" onChange={(event) => { if (event.target.value) applyMemoColor(event.target.value); event.target.value = ""; }}>
                     <option value="">文字色</option><option value="#263b59">ネイビー</option><option value="#2563eb">ブルー</option><option value="#16845b">グリーン</option><option value="#b7791f">オレンジ</option><option value="#d1436f">ピンク</option><option value="#805ad5">パープル</option><option value="#d14343">レッド</option>
@@ -994,8 +993,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <span>ドラッグ：カード移動</span>
         <span>四隅：カードサイズ変更</span>
         <span>Ctrl+Z：元に戻す</span>
-        <span>背景ドラッグ：キャンバス移動</span>
-        <span>ホイール / ピンチ：ズーム</span>
+        <span>Shift＋ドラッグ：複数カードを範囲選択</span>
+        <span>ホイール押し込み／右ボタンを押しながらドラッグ：キャンバス移動</span>
+        <span>ホイール回転／ピンチ：ズーム</span>
         <span>カード右の丸から別カード左の丸へドラッグ：接続</span>
         <a href="https://reactflow.dev" target="_blank" rel="noreferrer">Canvas powered by React Flow</a>
 
