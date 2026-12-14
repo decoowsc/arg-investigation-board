@@ -588,7 +588,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                   return (a.pageNumber ?? "").localeCompare(b.pageNumber ?? "", "ja", { numeric: true });
                 })
                 .map((node) => {
-                  const firstLine = (node.memo ?? node.description ?? "").split(/\\r?\\n/).find((line) => line.trim()) ?? "";
+                  const firstLine = (node.memo ?? node.description ?? "").split(/\r?\n/).find((line) => line.trim()) ?? "";
                   const firstImage = images.find((image) => image.nodeId === node.id);
                   return <button type="button" key={node.id} className={`page-index-item${selectedNodeId === node.id ? " is-active" : ""}`} onClick={() => {
                     setSelectedNodeId(node.id);
