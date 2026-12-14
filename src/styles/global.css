@@ -1652,7 +1652,6 @@ body:has(.canvas-shell) {
 .group-frame-content { pointer-events: auto; }
 .group-frame-title {
   pointer-events: auto;
-  cursor: grab;
+  cursor: default;
   user-select: none;
 }
-.group-frame-title:active { cursor: grabbing; }
