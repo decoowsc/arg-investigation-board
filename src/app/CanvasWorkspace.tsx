@@ -1125,7 +1125,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <span>四隅：カードサイズ変更</span>
         <span>Ctrl+Z：元に戻す</span>
         <span>Shift＋ドラッグ：複数カードを範囲選択</span>
-        <span>ホイール押し込み／右ボタンを押しながらドラッグ：キャンバス移動</span>
         <span>ホイール回転／ピンチ：ズーム</span>
         <span>カード右の丸から別カード左の丸へドラッグ：接続</span>
         <span>接続線をクリックして選択 → Delete：線を削除</span>
