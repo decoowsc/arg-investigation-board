@@ -14,6 +14,8 @@ export interface CanvasNodeRecord {
   status?: "uninvestigated" | "investigating" | "completed";
   /** Per-page investigation notes. Optional for compatibility with existing records. */
   memo?: string;
+  /** Preset background color for the page card. */
+  cardColor?: "default" | "blue" | "mint" | "yellow" | "pink" | "purple";
   createdAt: number;
   updatedAt: number;
 }
