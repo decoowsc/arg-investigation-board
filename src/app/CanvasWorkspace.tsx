@@ -182,6 +182,7 @@ function GroupFrame({ data }: NodeProps<BoardNode>) {
 }
 
 const nodeTypes = { board: TemporaryCard, page: PageCard, group: GroupFrame };
+const FIT_VIEW_OPTIONS = { padding: 0.35 };
 
 interface CanvasWorkspaceProps {
   projectId: string;
@@ -236,6 +237,10 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [storageInfo, setStorageInfo] = useState<{ projectBytes: number; usage?: number; quota?: number } | null>(null);
   const [cardColor, setCardColor] = useState<NonNullable<CanvasNodeRecord["cardColor"]>>("default");
   const flowInstanceRef = useRef<ReactFlowInstance<BoardNode, BoardEdge> | null>(null);
+  const defaultViewport = useMemo(
+    () => viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined,
+    [viewport?.x, viewport?.y, viewport?.zoom],
+  );
 
   useEffect(() => {
     void loadCanvas(projectId);
@@ -579,7 +584,10 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   };
 
   const handleEdgesChange = (changes: EdgeChange<BoardEdge>[]) => {
-    const next = applyEdgeChanges(changes, edges as BoardEdge[]);
+    // Edge selection is transient UI state; only persist actual graph changes.
+    const persistentChanges = changes.filter((change) => change.type !== "select");
+    if (persistentChanges.length === 0) return;
+    const next = applyEdgeChanges(persistentChanges, edges as BoardEdge[]);
     void saveEdges(projectId, next as BoardEdge[]);
   };
 
@@ -945,9 +953,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             }}
             onNodeDragStop={handleNodeDragStop}
             onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
-            defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
+            defaultViewport={defaultViewport}
             fitView={!viewport}
-            fitViewOptions={{ padding: 0.35 }}
+            fitViewOptions={FIT_VIEW_OPTIONS}
             minZoom={0.2}
             maxZoom={2.5}
             nodesConnectable={true}
