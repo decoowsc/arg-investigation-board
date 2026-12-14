@@ -12,7 +12,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useCanvasStore } from "../stores/canvasStore";
-import type { CanvasNodeRecord } from "../types/canvas";
+import type { CanvasImageRecord, CanvasNodeRecord } from "../types/canvas";
 
 interface CardData extends Record<string, unknown> {
   title: string;
@@ -37,10 +37,22 @@ function renderMemoPreview(value: string): ReactNode {
   const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~)/g;
   return value.split(pattern).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    if ((part.startsWith("_") && part.endsWith("_")) || (part.startsWith("*") && part.endsWith("*"))) return <em key={index}>{part.slice(1, -1)}</em>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
     return <span key={index}>{part}</span>;
   });
+}
+
+function StoredImageThumbnail({ image, onClick }: { image: CanvasImageRecord; onClick: () => void }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const url = URL.createObjectURL(image.blob);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+  return <button type="button" className="page-image-thumb" onClick={onClick} title={image.name}>
+    {src && <img src={src} alt={image.name} />}
+  </button>;
 }
 
 function safeExternalUrl(value?: string) {
@@ -104,6 +116,10 @@ interface CanvasWorkspaceProps {
 function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProps) {
   const {
     nodes: storedNodes,
+    images,
+    loadNodeImages,
+    addNodeImages,
+    deleteNodeImage,
     viewport,
     isLoading,
     error,
@@ -123,6 +139,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [status, setStatus] = useState<NonNullable<CanvasNodeRecord["status"]>>("uninvestigated");
   const [memo, setMemo] = useState("");
   const memoTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [previewImage, setPreviewImage] = useState<CanvasImageRecord | null>(null);
+  const [previewImageUrl, setPreviewImageUrl] = useState("");
   const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
 
   useEffect(() => {
@@ -158,6 +177,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
   useEffect(() => {
     if (!selectedNode) return;
+    void loadNodeImages(projectId, selectedNode.id);
     setPageNumber(selectedNode.pageNumber ?? "");
     setTitle(selectedNode.title);
     setUrl(selectedNode.url ?? "");
@@ -176,7 +196,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     return () => window.clearTimeout(timer);
   }, [memo, selectedNode?.id, selectedNode?.memo, selectedNode?.updatedAt, updateNode]);
 
-  const applyMemoFormat = (marker: "**" | "*" | "~~") => {
+  const applyMemoFormat = (marker: "**" | "_" | "~~") => {
     const textarea = memoTextareaRef.current;
     if (!textarea) return;
     const start = textarea.selectionStart;
@@ -189,6 +209,22 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       textarea.setSelectionRange(start + marker.length, end + marker.length);
     }, 0);
   };
+
+  const handleImageFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    if (!selectedNode || !event.target.files) return;
+    void addNodeImages(projectId, selectedNode.id, Array.from(event.target.files));
+    event.target.value = "";
+  };
+
+  useEffect(() => {
+    if (!previewImage) {
+      setPreviewImageUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(previewImage.blob);
+    setPreviewImageUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [previewImage]);
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
@@ -297,12 +333,30 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <label htmlFor="page-memo-textarea">調査メモ</label>
                 <div className="memo-format-toolbar" aria-label="メモの文字装飾">
                   <button type="button" title="太字" aria-label="選択範囲を太字にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("**")}><strong>B</strong></button>
-                  <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("*")}><em>I</em></button>
+                  <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("_")}><em>I</em></button>
                   <button type="button" title="取り消し線" aria-label="選択範囲に取り消し線を付ける" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("~~")}><s>S</s></button>
                   <span>文字を選択してボタンを押すと装飾できます</span>
                 </div>
                 <textarea id="page-memo-textarea" ref={memoTextareaRef} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} />
               </div>
+              <section className="page-images-section" aria-label="ページ画像">
+                <div className="page-images-heading">
+                  <strong>画像資料</strong>
+                  <span>{images.filter((image) => image.nodeId === selectedNode.id).length} 枚</span>
+                </div>
+                <input ref={imageInputRef} className="sr-only" type="file" accept="image/*" multiple onChange={handleImageFiles} />
+                <button type="button" className="add-page-images" onClick={() => imageInputRef.current?.click()}>＋ 画像を追加</button>
+                <div className="page-images-grid">
+                  {images.filter((image) => image.nodeId === selectedNode.id).map((image) =>
+                    <div className="page-image-item" key={image.id}>
+                      <StoredImageThumbnail image={image} onClick={() => setPreviewImage(image)} />
+                      <button type="button" className="delete-page-image" aria-label={image.name + "を削除"} onClick={() => void deleteNodeImage(image.id)}>×</button>
+                      <span title={image.name}>{image.name}</span>
+                    </div>
+                  )}
+                </div>
+                <p className="page-images-hint">画像はこのブラウザ内に保存されます。</p>
+              </section>
               <div className="memo-save-status" aria-live="polite">{memoSaveState === "saving" ? "メモを保存中…" : "✓ メモは自動保存されます"}</div>
               <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
                 <option value="uninvestigated">未調査</option>
@@ -314,6 +368,15 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           </form>
         )}
       </div>
+      {previewImage && (
+        <div className="image-preview-backdrop" role="presentation" onClick={() => setPreviewImage(null)}>
+          <div className="image-preview-dialog" role="dialog" aria-modal="true" aria-label={previewImage.name} onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="image-preview-close" onClick={() => setPreviewImage(null)} aria-label="閉じる">×</button>
+            {previewImageUrl && <img src={previewImageUrl} alt={previewImage.name} />}
+            <span>{previewImage.name}</span>
+          </div>
+        </div>
+      )}
       <footer className="canvas-footer">
         <span>ドラッグ：カード移動</span>
         <span>背景ドラッグ：キャンバス移動</span>
