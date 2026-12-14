@@ -332,7 +332,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         position: { x: left - paddingX, y: top - paddingTop },
         width: right - left + paddingX * 2,
         height: bottom - top + paddingTop + paddingBottom,
-        zIndex: 0,
+        // Keep the group frame behind React Flow edges and member cards.
+        zIndex: -1,
         draggable: true,
         dragHandle: ".group-frame-content",
         selectable: false,
