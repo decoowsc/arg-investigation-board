@@ -588,3 +588,17 @@ button { cursor: pointer; }
   font-size: 9px;
   font-weight: 500;
 }
+
+
+.page-card-memo-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 9px 14px 0;
+  color: #747e8d;
+  font-size: 10px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
