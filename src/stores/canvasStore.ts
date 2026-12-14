@@ -22,8 +22,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   loadCanvas: async (projectId) => {
     set({ isLoading: true, error: null, nodes: [], viewport: null });
     try {
-      let nodes = await db.canvasNodes.where("projectId").equals(projectId).toArray();
-      if (nodes.length === 0) {
+      const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, async () => {
+        let nodes = await db.canvasNodes.where("projectId").equals(projectId).toArray();
+        if (nodes.length === 0) {
         const now = Date.now();
         const welcomeNode: CanvasNodeRecord = {
           id: crypto.randomUUID(),
@@ -34,11 +35,13 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
           createdAt: now,
           updatedAt: now,
         };
-        await db.canvasNodes.add(welcomeNode);
-        nodes = [welcomeNode];
-      }
-      const viewport = await db.canvasViewports.get(projectId);
-      set({ nodes, viewport: viewport ?? null, isLoading: false });
+          await db.canvasNodes.add(welcomeNode);
+          nodes = [welcomeNode];
+        }
+        const viewport = await db.canvasViewports.get(projectId);
+        return { nodes, viewport: viewport ?? null };
+      });
+      set({ ...result, isLoading: false });
     } catch {
       set({ isLoading: false, error: "キャンバスを読み込めませんでした。" });
     }
@@ -66,10 +69,13 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   saveNodePositions: async (nodes) => {
     try {
       const updatedAt = Date.now();
-      const currentById = new Map(get().nodes.map((node) => [node.id, node]));
-      const records = nodes.map((node) => {
-        const current = currentById.get(node.id);
-        return current ? { ...current, position: node.position, updatedAt } : node;
+      const projectId = nodes[0]?.projectId;
+      if (!projectId || nodes.length === 0) return;
+      const existing = await db.canvasNodes.where("projectId").equals(projectId).toArray();
+      const updatesById = new Map(nodes.map((node) => [node.id, node]));
+      const records = existing.map((current) => {
+        const update = updatesById.get(current.id);
+        return update ? { ...current, position: update.position, updatedAt } : current;
       });
       await db.canvasNodes.bulkPut(records);
       set({ nodes: records, error: null });
