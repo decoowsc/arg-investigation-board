@@ -158,7 +158,7 @@ function App() {
           <label className="sr-only" htmlFor="new-project-name">新しいプロジェクト名</label>
           <span className="create-project-symbol" aria-hidden="true">＋</span>
           <input id="new-project-name" value={newProjectName} onChange={(event) => setNewProjectName(event.target.value)} placeholder="新しいARGプロジェクト名" maxLength={80} />
-          <button type="submit" disabled={!newProjectName.trim()}>プロジェクトを作成 <span aria-hidden="true">→</span></button>
+          <button type="submit">プロジェクトを作成 <span aria-hidden="true">→</span></button>
         </form>
 
         <div className="sample-project-callout">
