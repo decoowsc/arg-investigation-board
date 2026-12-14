@@ -899,8 +899,8 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .app-header-actions .version-label { font-size: 7px; }
 }
 
-/* Connection handles must remain visible beyond the card border. */
-.page-card, .board-card { overflow: visible; }
+/* Connection handles are siblings of the card surface, so the card can clip its contents cleanly. */
+.page-card, .board-card { overflow: hidden; border-radius: 12px; }
 .canvas-area .react-flow__edge-path { stroke: #7d8da5; stroke-width: 2; }
 .canvas-area .react-flow__connection-path { stroke: #7d8da5; stroke-width: 2; }
 
@@ -917,8 +917,9 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   box-sizing: border-box;
   border: 1px solid #dfe4eb;
 }
-.canvas-area .react-flow__node-page > .page-card { overflow: visible; }
-.canvas-area .react-flow__node-board > .board-card { overflow: visible; }
+.canvas-area .react-flow__node-page > .page-card,
+.canvas-area .react-flow__node-board > .board-card { overflow: hidden; border-radius: 12px; }
+.canvas-area .react-flow__resize-control.line { display: none; }
 .canvas-area .react-flow__resize-control.handle:not(.top.left):not(.top.right):not(.bottom.left):not(.bottom.right) { display: none; }
 .canvas-area .react-flow__resize-control.handle {
   width: 11px;
