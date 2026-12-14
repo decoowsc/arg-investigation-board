@@ -216,7 +216,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   useEffect(() => {
     let cancelled = false;
     const refreshStorageInfo = async () => {
-      const [projectNodes, projectImages, projectEdges, projectViewport, backup, estimate] = await Promise.all([
+      const [projectNodes, projectImages, projectEdges, projectViewport, estimate] = await Promise.all([
         db.canvasNodes.where("projectId").equals(projectId).toArray(),
         db.canvasImages.where("projectId").equals(projectId).toArray(),
         db.canvasEdges.where("projectId").equals(projectId).toArray(),
@@ -229,7 +229,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       const otherBytes = new Blob([JSON.stringify(projectEdges), JSON.stringify(projectViewport ?? null)]).size;
       const backupBytes = backup ? new Blob([JSON.stringify(backup.nodes), JSON.stringify(backup.edges), JSON.stringify(backup.viewport ?? null)]).size + backup.images.reduce((total, image) => total + image.blob.size, 0) : 0;
       if (!cancelled) setStorageInfo({
-        projectBytes: nodeBytes + imageBytes + otherBytes + backupBytes,
+        projectBytes: nodeBytes + imageBytes + otherBytes,
         usage: estimate?.usage,
         quota: estimate?.quota,
       });
@@ -241,14 +241,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     };
     window.addEventListener("focus", onStorageChange);
     return () => { cancelled = true; window.removeEventListener("focus", onStorageChange); };
-  }, [projectId, storedNodes, images, edges]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void db.projectBackups.get(projectId).then((backup) => {
-      if (!cancelled) setBackupAvailable(!!backup);
-    });
-    return () => { cancelled = true; };
   }, [projectId, storedNodes, images, edges]);
 
   useEffect(() => {
@@ -553,20 +545,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     }
   };
 
-  const handleRestoreBackup = async () => {
-    if (!backupAvailable) return;
-    if (!window.confirm("直前の操作前に自動保存されたバックアップへ復元します。現在の状態は置き換わります。続けますか？")) return;
-    const restored = await restoreProjectBackup(projectId);
-    if (restored) {
-      setSelectedNodeId(null);
-      setPreviewImage(null);
-      setBackupAvailable(true);
-      const restoredViewport = useCanvasStore.getState().viewport;
-      if (restoredViewport) await flowInstanceRef.current?.setViewport({ x: restoredViewport.x, y: restoredViewport.y, zoom: restoredViewport.zoom }, { duration: 250 });
-      window.alert("自動バックアップを復元しました。");
-    }
-  };
-
   const handleUndo = async () => {
     const restored = await undo(projectId);
     if (restored) {
@@ -681,7 +659,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 const pageNodes = storedNodes.filter((node) => node.projectId === projectId && node.kind === "page");
                 const used = new Set(pageNodes.map((node) => node.pageNumber?.trim() ?? "").filter((value) => /^\d+$/.test(value)).map(Number));
                 const max = Math.max(0, ...used);
-                const missing = Array.from({ length: Math.min(max + 1, 10000) }, (_, index) => index).filter((number) => !used.has(number));
+                const missing = Array.from({ length: Math.max(0, Math.min(max, 10000) - 1) }, (_, index) => index + 1).filter((number) => !used.has(number));
                 return missing.length > 0 ? <>
                   <span>未登録：</span>
                   {missing.slice(0, 12).map((number) => <button type="button" key={number} onClick={() => void addPageNode(projectId, String(number))}>{number}</button>)}
