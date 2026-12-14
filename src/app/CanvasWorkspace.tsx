@@ -844,9 +844,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <span>ホイール / ピンチ：ズーム</span>
         <span>カード右の丸から別カード左の丸へドラッグ：接続</span>
         <a href="https://reactflow.dev" target="_blank" rel="noreferrer">Canvas powered by React Flow</a>
-        <a href="https://x.com/deco_otaku" target="_blank" rel="noreferrer">不具合報告・ご要望（X）</a>
-        <a href="https://discord.gg/D4YZn4ARP" target="_blank" rel="noreferrer">Discord</a>
-        <a href="mailto:hello.from.deco@gmail.com">メール</a>
 
       </footer>
     </main>
