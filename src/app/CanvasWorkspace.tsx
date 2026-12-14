@@ -11,6 +11,7 @@ import {
   Handle,
   Position,
   ReactFlow,
+  SelectionMode,
   type Node,
   type NodeProps,
   type ReactFlowInstance,
@@ -35,6 +36,9 @@ interface CardData extends Record<string, unknown> {
   memo?: string;
   cardColor?: CanvasNodeRecord["cardColor"];
   images?: CanvasImageRecord[];
+  groupId?: string;
+  groupName?: string;
+  groupColor?: string;
 }
 
 type BoardNode = Node<CardData, "board" | "page">;
@@ -53,10 +57,16 @@ const statusLabels = {
 } as const;
 
 function renderMemoPreview(value: string): ReactNode {
-  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~)/g;
+  const pattern = /(\\*\\*[^*]+\\*\\*|~~[^~]+~~|\\*[^*]+\\*|\\[\\[color:#[0-9a-fA-F]{6}\\]\\][\\s\\S]*?\\[\\[\\/color\\]\\])/g;
   return value.split(pattern).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
+    if (part.startsWith("[[color:") && part.endsWith("[[/color]]")) {
+      const markerEnd = part.indexOf("]]");
+      const color = part.slice(8, markerEnd);
+      return <span key={index} style={{ color }}>{part.slice(markerEnd + 2, -9)}</span>;
+    }
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
     return <span key={index}>{part}</span>;
   });
 }
@@ -122,7 +132,11 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
       }} />
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
-      <article className={`page-card page-card-color-${data.cardColor ?? "default"}`}>
+      <article
+        className={`page-card page-card-color-${data.cardColor ?? "default"}${data.groupId ? " page-card-grouped" : ""}`}
+        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as React.CSSProperties : undefined}
+      >
+      {data.groupId && <div className="page-card-group-label">{data.groupName || "グループ"}</div>}
       <div className="page-card-topline">
         <span className="page-card-number">PAGE {data.pageNumber || "—"}</span>
         <span className={`page-status page-status-${status}`}>{statusLabels[status]}</span>
@@ -194,6 +208,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [status, setStatus] = useState<NonNullable<CanvasNodeRecord["status"]>>("uninvestigated");
   const [memo, setMemo] = useState("");
   const memoTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const memoSelectionRef = useRef({ start: 0, end: 0 });
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [groupColor, setGroupColor] = useState("#dce9f7");
   const imageInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const [previewImage, setPreviewImage] = useState<CanvasImageRecord | null>(null);
@@ -270,6 +287,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           status: node.status,
           memo: node.memo,
           cardColor: node.id === selectedNodeId ? cardColor : node.cardColor,
+          groupId: node.groupId,
+          groupName: node.groupName,
+          groupColor: node.groupColor,
           images: images.filter((image) => image.nodeId === node.id),
         },
       })),
@@ -325,11 +345,12 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     return () => window.clearTimeout(timer);
   }, [selectedNode?.id, selectedNode?.updatedAt, pageNumber, title, url, searchWordsText, status, memo, cardColor, updateNode]);
 
-  const applyMemoFormat = (marker: "**" | "~~") => {
+  const applyMemoFormat = (marker: "**" | "~~" | "*") => {
     const textarea = memoTextareaRef.current;
     if (!textarea) return;
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
+    if (start === end) return;
     const selected = memo.slice(start, end);
     const nextMemo = memo.slice(0, start) + marker + selected + marker + memo.slice(end);
     setMemo(nextMemo);
@@ -337,6 +358,104 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       textarea.focus();
       textarea.setSelectionRange(start + marker.length, end + marker.length);
     }, 0);
+  };
+
+  const applyMemoColor = (color: string) => {
+    const textarea = memoTextareaRef.current;
+    const { start, end } = memoSelectionRef.current;
+    if (!textarea || start === end) return;
+    const selected = memo.slice(start, end);
+    const opening = `[[color:${color}]]`;
+    const closing = "[[/color]]";
+    setMemo(memo.slice(0, start) + opening + selected + closing + memo.slice(end));
+    window.setTimeout(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + opening.length, end + opening.length);
+      memoSelectionRef.current = { start: start + opening.length, end: end + opening.length };
+    }, 0);
+  };
+
+  const selectedStoredNodes = storedNodes.filter((node) => node.projectId === projectId && selectedNodeIds.includes(node.id));
+  const handleDeleteMultiple = async () => {
+    if (selectedStoredNodes.length < 2) return;
+    if (!window.confirm(`${selectedStoredNodes.length} 件のカードを削除しますか？\\n画像と接続線も削除されます。`)) return;
+    const ids = selectedStoredNodes.map((node) => node.id);
+    await checkpoint(projectId);
+    await db.transaction("rw", [db.canvasNodes, db.canvasImages, db.canvasEdges], async () => {
+      await db.canvasNodes.bulkDelete(ids);
+      await db.canvasImages.where("nodeId").anyOf(ids).delete();
+      await db.canvasEdges.where("projectId").equals(projectId)
+        .filter((edge) => ids.includes(edge.source) || ids.includes(edge.target)).delete();
+    });
+    setSelectedNodeIds([]);
+    setSelectedNodeId(null);
+    setPreviewImage(null);
+    await loadCanvas(projectId);
+  };
+
+  const handleGroupSelected = async () => {
+    if (selectedStoredNodes.length < 2) return;
+    const name = window.prompt("グループ名を入力してください。", "新しいグループ");
+    if (!name?.trim()) return;
+    await checkpoint(projectId);
+    const groupId = crypto.randomUUID();
+    const now = Date.now();
+    await db.canvasNodes.bulkPut(storedNodes.map((node) => selectedNodeIds.includes(node.id)
+      ? { ...node, groupId, groupName: name.trim(), groupColor, updatedAt: now }
+      : node));
+    await loadCanvas(projectId);
+  };
+
+  const handleUngroupSelected = async () => {
+    if (selectedStoredNodes.length < 1) return;
+    const selectedGroupIds = new Set(selectedStoredNodes.map((node) => node.groupId).filter(Boolean));
+    if (selectedGroupIds.size === 0) return;
+    await checkpoint(projectId);
+    const now = Date.now();
+    await db.canvasNodes.bulkPut(storedNodes.map((node) => selectedNodeIds.includes(node.id) && selectedGroupIds.has(node.groupId ?? "")
+      ? { ...node, groupId: undefined, groupName: undefined, groupColor: undefined, updatedAt: now }
+      : node));
+    await loadCanvas(projectId);
+  };
+
+  const alignSelectedNodes = async (mode: "left" | "right" | "top" | "bottom" | "center-x" | "center-y" | "distribute-x" | "distribute-y") => {
+    if (selectedStoredNodes.length < 2) return;
+    const items = selectedStoredNodes.map((node) => ({
+      node,
+      width: node.width ?? (node.kind === "page" ? 270 : 250),
+      height: node.height ?? (node.kind === "page" ? 170 : 130),
+    }));
+    const minX = Math.min(...items.map((item) => item.node.position.x));
+    const minY = Math.min(...items.map((item) => item.node.position.y));
+    const maxRight = Math.max(...items.map((item) => item.node.position.x + item.width));
+    const maxBottom = Math.max(...items.map((item) => item.node.position.y + item.height));
+    let updates: CanvasNodeRecord[];
+    if (mode === "distribute-x" || mode === "distribute-y") {
+      const horizontal = mode === "distribute-x";
+      const sorted = [...items].sort((a, b) => horizontal ? a.node.position.x - b.node.position.x : a.node.position.y - b.node.position.y);
+      if (sorted.length < 3) return;
+      const totalSize = sorted.reduce((sum, item) => sum + (horizontal ? item.width : item.height), 0);
+      const available = (horizontal ? maxRight - minX : maxBottom - minY) - totalSize;
+      const gap = available / (sorted.length - 1);
+      let cursor = horizontal ? minX : minY;
+      updates = sorted.map((item) => {
+        const position = horizontal ? { ...item.node.position, x: cursor } : { ...item.node.position, y: cursor };
+        cursor += (horizontal ? item.width : item.height) + gap;
+        return { ...item.node, position };
+      });
+    } else {
+      updates = items.map(({ node, width, height }) => {
+        let position = node.position;
+        if (mode === "left") position = { ...position, x: minX };
+        if (mode === "right") position = { ...position, x: maxRight - width };
+        if (mode === "top") position = { ...position, y: minY };
+        if (mode === "bottom") position = { ...position, y: maxBottom - height };
+        if (mode === "center-x") position = { ...position, x: (minX + maxRight) / 2 - width / 2 };
+        if (mode === "center-y") position = { ...position, y: (minY + maxBottom) / 2 - height / 2 };
+        return { ...node, position };
+      });
+    }
+    await saveNodePositions(updates);
   };
 
   const addImageFiles = (files: File[]) => {
@@ -625,6 +744,26 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           {storageInfo.usage / storageInfo.quota >= 0.8 && <strong className="storage-warning"> 保存容量が残り少なくなっています</strong>}
         </> : null}
       </div>}
+      {selectedNodeIds.length >= 2 && (
+        <div className="selection-toolbar" role="toolbar" aria-label="複数カード操作">
+          <strong>{selectedNodeIds.length} 件選択中</strong>
+          <button type="button" onClick={() => void handleDeleteMultiple()}>一括削除</button>
+          <select aria-label="グループ背景色" value={groupColor} onChange={(event) => setGroupColor(event.target.value)}>
+            <option value="#dce9f7">淡いブルー</option><option value="#dff1e8">淡いミント</option><option value="#fff0c9">淡いイエロー</option><option value="#f8dce6">淡いピンク</option><option value="#e9e0f8">淡いパープル</option>
+          </select>
+          <button type="button" onClick={() => void handleGroupSelected()}>グループ化</button>
+          <button type="button" onClick={() => void handleUngroupSelected()}>グループ解除</button>
+          <span className="selection-toolbar-divider" />
+          <button type="button" onClick={() => void alignSelectedNodes("left")}>左揃え</button>
+          <button type="button" onClick={() => void alignSelectedNodes("center-x")}>左右中央</button>
+          <button type="button" onClick={() => void alignSelectedNodes("right")}>右揃え</button>
+          <button type="button" onClick={() => void alignSelectedNodes("top")}>上揃え</button>
+          <button type="button" onClick={() => void alignSelectedNodes("center-y")}>上下中央</button>
+          <button type="button" onClick={() => void alignSelectedNodes("bottom")}>下揃え</button>
+          <button type="button" onClick={() => void alignSelectedNodes("distribute-x")}>横等間隔</button>
+          <button type="button" onClick={() => void alignSelectedNodes("distribute-y")}>縦等間隔</button>
+        </div>
+      )}
 
       <div className="canvas-workspace-body">
         <aside className={`page-index-sidebar${pageListOpen ? " is-open" : " is-closed"}`}>
@@ -702,7 +841,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onEdgesChange={handleEdgesChange}
             onConnect={handleConnect}
             onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
-            onPaneClick={() => setSelectedNodeId(null)}
+            onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); }}
+            onSelectionChange={({ nodes: selected }) => setSelectedNodeIds(selected.map((node) => node.id))}
             onNodeDragStop={handleNodeDragStop}
             onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
             defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
@@ -712,7 +852,11 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             maxZoom={2.5}
             nodesConnectable={true}
             elementsSelectable={true}
-            panOnDrag={true}
+            panOnDrag={[1, 2]}
+            selectionOnDrag={true}
+            selectionMode={SelectionMode.Partial}
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode="Shift"
             zoomOnScroll={true}
             zoomOnPinch={true}
             preventScrolling={true}
@@ -750,10 +894,14 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <label htmlFor="page-memo-textarea">調査メモ</label>
                 <div className="memo-format-toolbar" aria-label="メモの文字装飾">
                   <button type="button" title="太字" aria-label="選択範囲を太字にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("**")}><strong>B</strong></button>
+                  <button type="button" title="斜体" aria-label="選択範囲を斜体にする" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("*")}><em>I</em></button>
                   <button type="button" title="取り消し線" aria-label="選択範囲に取り消し線を付ける" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMemoFormat("~~")}><s>S</s></button>
-                  <span>文字を選択してボタンを押すと装飾できます</span>
+                  <select aria-label="選択範囲の文字色" defaultValue="" onMouseDown={(event) => event.preventDefault()} onChange={(event) => { if (event.target.value) applyMemoColor(event.target.value); event.target.value = ""; }}>
+                    <option value="">文字色</option><option value="#263b59">ネイビー</option><option value="#2563eb">ブルー</option><option value="#16845b">グリーン</option><option value="#b7791f">オレンジ</option><option value="#d1436f">ピンク</option><option value="#805ad5">パープル</option><option value="#d14343">レッド</option>
+                  </select>
+                  <span>文字を選択して装飾・色を変更</span>
                 </div>
-                <textarea id="page-memo-textarea" ref={memoTextareaRef} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} />
+                <textarea id="page-memo-textarea" ref={memoTextareaRef} value={memo} onSelect={(event) => { memoSelectionRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} />
               </div>
               <section
                 className="page-images-section"
