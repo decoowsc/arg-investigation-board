@@ -733,6 +733,13 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
         <div className="canvas-toolbar-actions">
           <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
+                {storageInfo && <div className="storage-usage-indicator" title="このプロジェクトのおおよその保存容量">
+        このプロジェクト：{formatBytes(storageInfo.projectBytes)}
+        {storageInfo.usage !== undefined && storageInfo.quota ? <>
+          {" "}／ ブラウザ全体：{formatBytes(storageInfo.usage)} / {formatBytes(storageInfo.quota)}
+          {storageInfo.usage / storageInfo.quota >= 0.8 && <strong className="storage-warning"> 保存容量が残り少なくなっています</strong>}
+        </> : null}
+      </div>}
           <button className="theme-toggle-button" type="button" onClick={() => void handleUndo()} title="Ctrl+Z">↶ 元に戻す</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleExportProject()}>JSON書き出し</button>
           <button className="theme-toggle-button" type="button" onClick={() => importInputRef.current?.click()}>JSON読み込み</button>
@@ -741,15 +748,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
       </header>
 
-      {error && <p className="error-message canvas-error" role="alert">{error}</p>}
-      {storageInfo && <div className="storage-usage-indicator" title="このプロジェクトのおおよその保存容量">
-        このプロジェクト：{formatBytes(storageInfo.projectBytes)}
-        {storageInfo.usage !== undefined && storageInfo.quota ? <>
-          {" "}／ ブラウザ全体：{formatBytes(storageInfo.usage)} / {formatBytes(storageInfo.quota)}
-          {storageInfo.usage / storageInfo.quota >= 0.8 && <strong className="storage-warning"> 保存容量が残り少なくなっています</strong>}
-        </> : null}
-      </div>}
-      {selectedNodeIds.length >= 2 && (
+      {error && <p className="error-message canvas-error" role="alert">{error}</p>}      {selectedNodeIds.length >= 2 && (
         <div className="selection-toolbar" role="toolbar" aria-label="複数カード操作">
           <strong>{selectedNodeIds.length} 件選択中</strong>
           <button type="button" onClick={() => void handleDeleteMultiple()}>一括削除</button>
@@ -857,7 +856,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             maxZoom={2.5}
             nodesConnectable={true}
             elementsSelectable={true}
-            panOnDrag={[1, 2]}
+            panOnDrag={true}
             selectionOnDrag={true}
             selectionMode={SelectionMode.Partial}
             selectionKeyCode="Shift"
