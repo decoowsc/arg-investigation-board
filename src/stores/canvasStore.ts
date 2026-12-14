@@ -25,6 +25,35 @@ interface CanvasState {
   checkpoint: (projectId: string) => Promise<void>;
 }
 
+const compressImageFile = async (file: File): Promise<{ blob: Blob; mimeType: string }> => {
+  // Keep animated and vector formats intact.
+  if (file.type === "image/gif" || file.type === "image/svg+xml" || !file.type.startsWith("image/")) {
+    return { blob: file, mimeType: file.type };
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDimension = 2000;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      bitmap.close();
+      return { blob: file, mimeType: file.type };
+    }
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const compressed = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!compressed || compressed.size >= file.size) return { blob: file, mimeType: file.type };
+    return { blob: compressed, mimeType: "image/webp" };
+  } catch {
+    return { blob: file, mimeType: file.type };
+  }
+};
+
 const createNode = (projectId: string, position: { x: number; y: number }, title: string, description: string): CanvasNodeRecord => {
   const now = Date.now();
   return {
@@ -164,18 +193,21 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       await captureSnapshot(projectId);
       const existing = await db.canvasImages.where("nodeId").equals(nodeId).toArray();
       const now = Date.now();
-      const records: CanvasImageRecord[] = files
-        .filter((file) => file.type.startsWith("image/"))
-        .map((file, index) => ({
-          id: crypto.randomUUID(),
-          projectId,
-          nodeId,
-          name: file.name || "image",
-          mimeType: file.type,
-          blob: file,
-          order: existing.length + index,
-          createdAt: now + index,
-        }));
+      const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+      const compressedFiles = await Promise.all(imageFiles.map(async (file) => ({
+        file,
+        compressed: await compressImageFile(file),
+      })));
+      const records: CanvasImageRecord[] = compressedFiles.map(({ file, compressed }, index) => ({
+        id: crypto.randomUUID(),
+        projectId,
+        nodeId,
+        name: file.name || "image",
+        mimeType: compressed.mimeType,
+        blob: compressed.blob,
+        order: existing.length + index,
+        createdAt: now + index,
+      }));
       if (!records.length) return;
       await db.canvasImages.bulkAdd(records);
       const images = await db.canvasImages.where("projectId").equals(projectId).sortBy("order");
