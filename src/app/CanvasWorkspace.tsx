@@ -953,7 +953,13 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onNodeClick={(_event, node) => {
               if (node.type !== "group") setSelectedNodeId(node.id);
             }}
-            onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); setGroupEditorOpen(false); }}
+            onEdgeClick={(_event, edge) => {
+              setSelectedEdgeIds([edge.id]);
+              setSelectedNodeId(null);
+              setSelectedNodeIds([]);
+              setGroupEditorOpen(false);
+            }}
+            onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); setSelectedEdgeIds([]); setGroupEditorOpen(false); }}
             onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
               const edgeIds = selectedEdges.map((edge) => edge.id);
               setSelectedEdgeIds((current) => current.length === edgeIds.length && current.every((id) => edgeIds.includes(id)) ? current : edgeIds);
