@@ -5,15 +5,8 @@ import CanvasWorkspace from "./CanvasWorkspace";
 
 function App() {
   const {
-    projects,
-    activeProjectId,
-    isLoading,
-    error,
-    loadProjects,
-    createProject,
-    renameProject,
-    deleteProject,
-    selectProject,
+    projects, activeProjectId, isLoading, error, loadProjects,
+    createProject, renameProject, deleteProject, selectProject,
   } = useProjectStore();
   const [newProjectName, setNewProjectName] = useState("");
   const [showCanvas, setShowCanvas] = useState(false);
@@ -60,9 +53,7 @@ function App() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    const confirmed = window.confirm(
-      `「${name}」を削除しますか？\nこの操作は取り消せません。`,
-    );
+    const confirmed = window.confirm(`「${name}」を削除しますか？\nこの操作は取り消せません。`);
     if (confirmed) {
       await deleteProject(id);
       if (id === activeProjectId) await db.appSettings.delete("activeCanvasProjectId");
@@ -70,117 +61,91 @@ function App() {
     }
   };
 
+  const openCanvas = (projectId: string) => {
+    void db.appSettings.put({ key: "activeCanvasProjectId", value: projectId });
+    setShowCanvas(true);
+  };
+
   if (showCanvas && activeProject) {
-    return (
-      <CanvasWorkspace
-        projectId={activeProject.id}
-        projectName={activeProject.name}
-        onBack={() => {
-          void db.appSettings.delete("activeCanvasProjectId");
-          setShowCanvas(false);
-        }}
-      />
-    );
+    return <CanvasWorkspace projectId={activeProject.id} projectName={activeProject.name} onBack={() => {
+      void db.appSettings.delete("activeCanvasProjectId");
+      setShowCanvas(false);
+    }} />;
   }
 
   return (
-    <main className={`app-shell${darkMode ? " theme-dark" : ""}`}>
-      <header className="app-header">
+    <main className={`app-shell dashboard-shell${darkMode ? " theme-dark" : ""}`}>
+      <header className="app-header dashboard-header">
         <a className="brand" href="#home" aria-label="ARG Investigation Board ホーム">
           <div className="brand-mark" aria-hidden="true">A</div>
-          <div>
-            <h1>ARG Investigation Board</h1>
-            <p>ARG調査を、ひとつのキャンバスに。</p>
-          </div>
+          <div><h1>ARG Investigation Board</h1><p>ARG調査を、ひとつのキャンバスに。</p></div>
         </a>
         <div className="app-header-actions">
+          <span className="version-label">LOCAL WORKSPACE</span>
           <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
-          <span className="version-label">EARLY DEVELOPMENT · PHASE 2</span>
         </div>
       </header>
 
-      <section className="workspace">
-        <div className="section-heading">
+      <section className="workspace dashboard-workspace">
+        <div className="dashboard-intro">
           <div>
-            <p className="eyebrow">YOUR WORKSPACE</p>
-            <h2>プロジェクト</h2>
-            <p className="section-description">ARGごとに調査データを分けて管理できます。</p>
+            <p className="eyebrow">YOUR INVESTIGATIONS</p>
+            <h2>調査プロジェクト</h2>
+            <p className="section-description">ARGごとに情報を整理して、発見や仮説をひとつの場所に。</p>
           </div>
-          <span className="project-count">{projects.length} PROJECT{projects.length === 1 ? "" : "S"}</span>
+          <div className="dashboard-project-total"><strong>{projects.length.toString().padStart(2, "0")}</strong><span>PROJECTS</span></div>
         </div>
 
-        <form className="create-project" onSubmit={handleCreate}>
+        <form className="create-project dashboard-create" onSubmit={handleCreate}>
           <label className="sr-only" htmlFor="new-project-name">新しいプロジェクト名</label>
-          <input
-            id="new-project-name"
-            value={newProjectName}
-            onChange={(event) => setNewProjectName(event.target.value)}
-            placeholder="新しいARGプロジェクト名"
-            maxLength={80}
-          />
-          <button type="submit" disabled={!newProjectName.trim()}>＋ 新規作成</button>
+          <span className="create-project-symbol" aria-hidden="true">＋</span>
+          <input id="new-project-name" value={newProjectName} onChange={(event) => setNewProjectName(event.target.value)} placeholder="新しいARGプロジェクト名" maxLength={80} />
+          <button type="submit" disabled={!newProjectName.trim()}>プロジェクトを作成 <span aria-hidden="true">→</span></button>
         </form>
 
         {error && <p className="error-message" role="alert">{error}</p>}
-
         {isLoading ? (
           <div className="empty-state"><p>プロジェクトを読み込んでいます…</p></div>
         ) : projects.length === 0 ? (
-          <div className="empty-state">
+          <div className="empty-state dashboard-empty">
             <div className="empty-icon" aria-hidden="true">＋</div>
             <h3>最初の調査プロジェクトを作成しましょう</h3>
-            <p>上の入力欄からプロジェクトを作成できます。データはこのブラウザ内に保存されます。</p>
+            <p>プロジェクトを作成すると、専用の調査キャンバスとデータ領域が用意されます。</p>
           </div>
         ) : (
-          <div className="project-grid">
-            {projects.map((project) => {
+          <div className="project-grid dashboard-project-grid">
+            {projects.map((project, index) => {
               const isActive = project.id === activeProjectId;
               return (
-                <article className={`project-card${isActive ? " is-active" : ""}`} key={project.id}>
-                  <button
-                    className="project-main"
-                    type="button"
-                    onClick={() => void selectProject(project.id)}
-                    aria-pressed={isActive}
-                  >
-                    <span className="project-card-icon" aria-hidden="true">▤</span>
+                <article className={`project-card dashboard-project-card${isActive ? " is-active" : ""}`} key={project.id}>
+                  <button className="project-main dashboard-project-main" type="button" onClick={() => void selectProject(project.id)} aria-pressed={isActive}>
+                    <span className="project-card-icon" aria-hidden="true">⌘</span>
                     <span className="project-card-copy">
+                      <small className="project-index-label">INVESTIGATION {String(index + 1).padStart(2, "0")}</small>
                       <strong>{project.name}</strong>
-                      <small>作成日：{new Date(project.createdAt).toLocaleDateString("ja-JP")}</small>
+                      <small>作成日 · {new Date(project.createdAt).toLocaleDateString("ja-JP")}</small>
                     </span>
-                    {isActive && <span className="active-label">選択中</span>}
+                    {isActive && <span className="active-label"><span aria-hidden="true">●</span> 選択中</span>}
                   </button>
-                  <div className="project-actions">
-                    <button type="button" onClick={() => void handleRename(project.id, project.name)}>名前を変更</button>
-                    <button className="delete-button" type="button" onClick={() => void handleDelete(project.id, project.name)}>削除</button>
+                  <div className="dashboard-project-bottom">
+                    <div className="project-actions">
+                      <button type="button" onClick={() => void handleRename(project.id, project.name)}>名前を変更</button>
+                      <button className="delete-button" type="button" onClick={() => void handleDelete(project.id, project.name)}>削除</button>
+                    </div>
+                    <button className="open-canvas-button" type="button" onClick={() => { if (activeProjectId !== project.id) void selectProject(project.id).then(() => openCanvas(project.id)); else openCanvas(project.id); }}>
+                      調査を開く <span aria-hidden="true">↗</span>
+                    </button>
                   </div>
                 </article>
               );
             })}
           </div>
         )}
-
-        {activeProject && (
-          <section className="selected-project">
-            <div className="selected-project-mark" aria-hidden="true">A</div>
-            <div>
-              <p className="eyebrow">CURRENT PROJECT</p>
-              <h3>{activeProject.name}</h3>
-              <p>このプロジェクト専用の調査キャンバスを開けます。</p>
-            </div>
-            <button className="open-canvas-button" type="button" onClick={() => {
-                void db.appSettings.put({ key: "activeCanvasProjectId", value: activeProject.id });
-                setShowCanvas(true);
-              }}>
-              キャンバスを開く →
-            </button>
-          </section>
-        )}
+        <div className="dashboard-privacy"><span aria-hidden="true">▣</span> データはこのブラウザ内に保存されます。外部サーバーには送信されません。</div>
       </section>
 
-      <footer className="app-footer">
-        <span>ARG Investigation Board</span>
-        <span>Local-first · Private by design</span>
+      <footer className="app-footer dashboard-footer">
+        <span>ARG INVESTIGATION BOARD</span><span>LOCAL-FIRST · PRIVATE BY DESIGN</span>
       </footer>
     </main>
   );
