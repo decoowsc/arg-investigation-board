@@ -2,6 +2,8 @@ export interface CanvasNodeRecord {
   id: string;
   projectId: string;
   position: { x: number; y: number };
+  width?: number;
+  height?: number;
   title: string;
   description: string;
   /** Missing on older records; treated as a temporary card for compatibility. */
