@@ -440,6 +440,24 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     await loadCanvas(projectId);
   };
 
+  const handleUpdateSelectedGroups = async (field: "name" | "color") => {
+    const groupIds = new Set(selectedStoredNodes.map((node) => node.groupId).filter((value): value is string => !!value));
+    if (groupIds.size === 0) return;
+    const name = field === "name" ? window.prompt("新しいグループ名を入力してください。", selectedStoredNodes.find((node) => node.groupId)?.groupName ?? "グループ") : null;
+    if (field === "name" && !name?.trim()) return;
+    await checkpoint(projectId);
+    const now = Date.now();
+    await db.canvasNodes.bulkPut(storedNodes.map((node) => {
+      if (!node.groupId || !groupIds.has(node.groupId)) return node;
+      return {
+        ...node,
+        ...(field === "name" ? { groupName: name!.trim() } : { groupColor }),
+        updatedAt: now,
+      };
+    }));
+    await loadCanvas(projectId);
+  };
+
   const handleUngroupSelected = async () => {
     if (selectedStoredNodes.length < 1) return;
     const selectedGroupIds = new Set(selectedStoredNodes.map((node) => node.groupId).filter(Boolean));
@@ -784,9 +802,13 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           <strong>{selectedNodeIds.length} 件選択中</strong>
           <button type="button" onClick={() => void handleDeleteMultiple()}>一括削除</button>
           <select aria-label="グループ背景色" value={groupColor} onChange={(event) => setGroupColor(event.target.value)}>
-            <option value="#dce9f7">淡いブルー</option><option value="#dff1e8">淡いミント</option><option value="#fff0c9">淡いイエロー</option><option value="#f8dce6">淡いピンク</option><option value="#e9e0f8">淡いパープル</option>
+            <option value="#dce9f7">ブルー</option><option value="#bfe8d3">ミント</option><option value="#f6df9b">イエロー</option><option value="#efbfd0">ピンク</option><option value="#d3c1f0">パープル</option>
           </select>
           <button type="button" onClick={() => void handleGroupSelected()}>グループ化</button>
+          {selectedStoredNodes.some((node) => node.groupId) && <>
+            <button type="button" onClick={() => void handleUpdateSelectedGroups("name")}>グループ名を変更</button>
+            <button type="button" onClick={() => void handleUpdateSelectedGroups("color")}>色を変更</button>
+          </>}
           <button type="button" onClick={() => void handleUngroupSelected()}>グループ解除</button>
           <span className="selection-toolbar-divider" />
           <button type="button" onClick={() => void alignSelectedNodes("left")}>左揃え</button>
