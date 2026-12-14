@@ -21,6 +21,7 @@ interface CanvasState {
   reorderNodeImages: (projectId: string, nodeId: string, draggedId: string, targetId: string) => Promise<void>;
   saveNodePositions: (nodes: CanvasNodeRecord[]) => Promise<void>;
   saveViewport: (projectId: string, viewport: { x: number; y: number; zoom: number }) => Promise<void>;
+  undo: (projectId: string) => Promise<boolean>;
 }
 
 const createNode = (projectId: string, position: { x: number; y: number }, title: string, description: string): CanvasNodeRecord => {
@@ -37,7 +38,28 @@ const createNode = (projectId: string, position: { x: number; y: number }, title
   };
 };
 
-export const useCanvasStore = create<CanvasState>((set, get) => ({
+interface ProjectSnapshot {
+  nodes: CanvasNodeRecord[];
+  images: CanvasImageRecord[];
+  edges: CanvasEdgeRecord[];
+  viewport: CanvasViewportRecord | undefined;
+}
+
+export const useCanvasStore = create<CanvasState>((set, get) => {
+  const history = new Map<string, ProjectSnapshot[]>();
+  const captureSnapshot = async (projectId: string) => {
+    const snapshot: ProjectSnapshot = {
+      nodes: await db.canvasNodes.where("projectId").equals(projectId).toArray(),
+      images: await db.canvasImages.where("projectId").equals(projectId).toArray(),
+      edges: await db.canvasEdges.where("projectId").equals(projectId).toArray(),
+      viewport: await db.canvasViewports.get(projectId),
+    };
+    const stack = history.get(projectId) ?? [];
+    stack.push(snapshot);
+    if (stack.length > 30) stack.shift();
+    history.set(projectId, stack);
+  };
+  return ({
   nodes: [],
   images: [],
   edges: [],
@@ -97,6 +119,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   addPageNode: async (projectId) => {
     try {
+      await captureSnapshot(projectId);
       const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
       const pageCount = currentNodes.filter((node) => node.kind === "page").length;
       const node: CanvasNodeRecord = {
@@ -132,6 +155,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   addNodeImages: async (projectId, nodeId, files) => {
     try {
+      await captureSnapshot(projectId);
       const existing = await db.canvasImages.where("nodeId").equals(nodeId).toArray();
       const now = Date.now();
       const records: CanvasImageRecord[] = files
@@ -157,6 +181,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   deleteNodeImage: async (imageId) => {
     try {
+      const imageBeforeDelete = await db.canvasImages.get(imageId);
+      if (imageBeforeDelete) await captureSnapshot(imageBeforeDelete.projectId);
       await db.canvasImages.delete(imageId);
       set((state) => ({ images: state.images.filter((image) => image.id !== imageId), error: null }));
     } catch {
@@ -166,6 +192,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   reorderNodeImages: async (projectId, nodeId, draggedId, targetId) => {
     try {
+      await captureSnapshot(projectId);
       const records = await db.canvasImages.where("nodeId").equals(nodeId).sortBy("order");
       const fromIndex = records.findIndex((image) => image.id === draggedId);
       const toIndex = records.findIndex((image) => image.id === targetId);
@@ -183,6 +210,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   updateNode: async (node) => {
     try {
+      await captureSnapshot(node.projectId);
       const updated = { ...node, updatedAt: Date.now() };
       await db.canvasNodes.put(updated);
       set((state) => ({
@@ -196,6 +224,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   deleteNode: async (projectId, nodeId) => {
     try {
+      await captureSnapshot(projectId);
       await db.transaction("rw", db.canvasNodes, db.canvasImages, db.canvasEdges, async () => {
         await db.canvasNodes.delete(nodeId);
         await db.canvasImages.where("nodeId").equals(nodeId).delete();
@@ -214,6 +243,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   saveEdges: async (projectId, edges) => {
     try {
+      await captureSnapshot(projectId);
       const projectEdges = edges.map((edge) => ({ ...edge, projectId }));
       await db.transaction("rw", db.canvasEdges, async () => {
         await db.canvasEdges.where("projectId").equals(projectId).delete();
@@ -233,11 +263,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       const updatedAt = Date.now();
       const projectId = nodes[0]?.projectId;
       if (!projectId || nodes.length === 0) return;
+      await captureSnapshot(projectId);
       const existing = await db.canvasNodes.where("projectId").equals(projectId).toArray();
       const updatesById = new Map(nodes.map((node) => [node.id, node]));
       const records = existing.map((current) => {
         const update = updatesById.get(current.id);
-        return update ? { ...current, position: update.position, updatedAt } : current;
+        return update ? { ...current, position: update.position, width: update.width ?? current.width, height: update.height ?? current.height, updatedAt } : current;
       });
       await db.canvasNodes.bulkPut(records);
       set((state) => ({
@@ -248,6 +279,37 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       }));
     } catch {
       set({ error: "カードの位置を保存できませんでした。" });
+    }
+  },
+
+  undo: async (projectId) => {
+    const stack = history.get(projectId) ?? [];
+    const snapshot = stack.pop();
+    if (!snapshot) return false;
+    try {
+      await db.transaction("rw", [db.canvasNodes, db.canvasImages, db.canvasEdges, db.canvasViewports], async () => {
+        await db.canvasNodes.where("projectId").equals(projectId).delete();
+        await db.canvasImages.where("projectId").equals(projectId).delete();
+        await db.canvasEdges.where("projectId").equals(projectId).delete();
+        await db.canvasViewports.delete(projectId);
+        if (snapshot.nodes.length) await db.canvasNodes.bulkPut(snapshot.nodes);
+        if (snapshot.images.length) await db.canvasImages.bulkPut(snapshot.images);
+        if (snapshot.edges.length) await db.canvasEdges.bulkPut(snapshot.edges);
+        if (snapshot.viewport) await db.canvasViewports.put(snapshot.viewport);
+      });
+      set((state) => ({
+        nodes: [...state.nodes.filter((item) => item.projectId !== projectId), ...snapshot.nodes],
+        images: [...state.images.filter((item) => item.projectId !== projectId), ...snapshot.images],
+        edges: [...state.edges.filter((item) => item.projectId !== projectId), ...snapshot.edges],
+        viewport: snapshot.viewport ?? null,
+        error: null,
+      }));
+      return true;
+    } catch {
+      stack.push(snapshot);
+      history.set(projectId, stack);
+      set({ error: "元に戻せませんでした。" });
+      return false;
     }
   },
 
@@ -264,4 +326,4 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       set({ error: "キャンバスの表示位置を保存できませんでした。" });
     }
   },
-}));
+});
