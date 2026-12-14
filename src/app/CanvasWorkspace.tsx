@@ -22,6 +22,7 @@ interface CardData extends Record<string, unknown> {
   url?: string;
   searchWords?: string[];
   status?: "uninvestigated" | "investigating" | "completed";
+  memo?: string;
 }
 
 type BoardNode = Node<CardData, "board" | "page">;
@@ -109,6 +110,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [url, setUrl] = useState("");
   const [searchWordsText, setSearchWordsText] = useState("");
   const [status, setStatus] = useState<NonNullable<CanvasNodeRecord["status"]>>("uninvestigated");
+  const [memo, setMemo] = useState("");
+  const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
 
   useEffect(() => {
     void loadCanvas(projectId);
@@ -129,6 +132,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           url: node.url,
           searchWords: node.searchWords,
           status: node.status,
+          memo: node.memo,
         },
       })),
     [storedNodes, projectId],
@@ -147,7 +151,18 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setUrl(selectedNode.url ?? "");
     setSearchWordsText((selectedNode.searchWords ?? []).join(", "));
     setStatus(selectedNode.status ?? "uninvestigated");
+    setMemo(selectedNode.memo ?? "");
+    setMemoSaveState("saved");
   }, [selectedNode?.id, selectedNode?.updatedAt]);
+
+  useEffect(() => {
+    if (!selectedNode || memo === (selectedNode.memo ?? "")) return;
+    setMemoSaveState("saving");
+    const timer = window.setTimeout(() => {
+      void updateNode({ ...selectedNode, memo }).then(() => setMemoSaveState("saved"));
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [memo, selectedNode?.id, selectedNode?.memo, selectedNode?.updatedAt, updateNode]);
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
@@ -167,6 +182,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         url: node.data.url,
         searchWords: node.data.searchWords,
         status: node.data.status,
+        memo: node.data.memo,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
@@ -251,6 +267,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
               <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
               <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
+              <label className="page-inspector-memo">調査メモ<textarea value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} /></label>
+              <div className="memo-save-status" aria-live="polite">{memoSaveState === "saving" ? "メモを保存中…" : "✓ メモは自動保存されます"}</div>
               <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
                 <option value="uninvestigated">未調査</option>
                 <option value="investigating">調査中</option>
