@@ -43,7 +43,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   loadCanvas: async (projectId) => {
     set({ isLoading: true, error: null, nodes: [], images: [], viewport: null });
     try {
-      const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, async () => {
+      const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, db.canvasImages, async () => {
         let nodes = await db.canvasNodes.where("projectId").equals(projectId).toArray();
         const welcomeNodes = nodes
           .filter((node) => node.title === "キャンバスへようこそ")
