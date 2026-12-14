@@ -92,13 +92,12 @@ function TemporaryCard({ data, selected, id }: NodeProps<BoardNode>) {
         const current = useCanvasStore.getState().nodes.find((node) => node.id === id);
         if (current) void useCanvasStore.getState().saveNodePositions([{ ...current, position: { x: params.x, y: params.y }, width: params.width, height: params.height }]);
       }} />
-      <article className="board-card">
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
+      <article className="board-card">
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
       <h3>{data.title}</h3>
       {data.description && <p>{data.description}</p>}
-      <div className="board-card-grip">ドラッグして移動</div>
     </article>
     </>
   );
@@ -113,9 +112,9 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
         const current = useCanvasStore.getState().nodes.find((node) => node.id === id);
         if (current) void useCanvasStore.getState().saveNodePositions([{ ...current, position: { x: params.x, y: params.y }, width: params.width, height: params.height }]);
       }} />
-      <article className="page-card">
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
+      <article className="page-card">
       <div className="page-card-topline">
         <span className="page-card-number">PAGE {data.pageNumber || "—"}</span>
         <span className={`page-status page-status-${status}`}>{statusLabels[status]}</span>
@@ -143,7 +142,6 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
           {data.searchWords.length > 5 && <small>+{data.searchWords.length - 5}</small>}
         </div>
       )}
-      <div className="page-card-grip">カードを選択して情報を編集 · ドラッグして移動</div>
     </article>
     </>
   );
@@ -670,6 +668,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
       )}
       <footer className="canvas-footer">
+        <span>クリック：カード情報を編集</span>
         <span>ドラッグ：カード移動</span>
         <span>四隅：カードサイズ変更</span>
         <span>Ctrl+Z：元に戻す</span>
