@@ -233,10 +233,13 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       });
     };
     void refreshStorageInfo();
-    const onStorageChange = () => void refreshStorageInfo();
+    const onStorageChange = () => {
+      void refreshStorageInfo();
+      void db.projectBackups.get(projectId).then((backup) => { if (!cancelled) setBackupAvailable(!!backup); });
+    };
     window.addEventListener("focus", onStorageChange);
     return () => { cancelled = true; window.removeEventListener("focus", onStorageChange); };
-  }, [projectId, storedNodes.length, images.length, edges.length]);
+  }, [projectId, storedNodes, images, edges]);
 
   useEffect(() => {
     let cancelled = false;
@@ -330,7 +333,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         status,
         memo,
         cardColor,
-      }).then(() => setMemoSaveState("saved"));
+      }).then(() => { setMemoSaveState("saved"); setBackupAvailable(true); });
     }, 350);
     return () => window.clearTimeout(timer);
   }, [selectedNode?.id, selectedNode?.updatedAt, pageNumber, title, url, searchWordsText, status, memo, cardColor, updateNode]);
@@ -672,9 +675,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             <div className="page-index-missing">
               {(() => {
                 const pageNodes = storedNodes.filter((node) => node.projectId === projectId && node.kind === "page");
-                const used = new Set(pageNodes.map((node) => node.pageNumber?.trim() ?? "").filter((value) => /^\\d+$/.test(value)).map(Number));
+                const used = new Set(pageNodes.map((node) => node.pageNumber?.trim() ?? "").filter((value) => /^\d+$/.test(value)).map(Number));
                 const max = Math.max(-1, ...used);
-                const missing = Array.from({ length: Math.min(max + 1, 100) }, (_, index) => index).filter((number) => !used.has(number));
+                const missing = Array.from({ length: Math.min(max + 1, 10000) }, (_, index) => index).filter((number) => !used.has(number));
                 return missing.length > 0 ? <>
                   <span>未登録：</span>
                   {missing.slice(0, 12).map((number) => <button type="button" key={number} onClick={() => void addPageNode(projectId, String(number))}>{number}</button>)}
