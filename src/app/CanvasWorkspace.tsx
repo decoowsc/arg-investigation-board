@@ -962,7 +962,12 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); setSelectedEdgeIds([]); setGroupEditorOpen(false); }}
             onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
               const edgeIds = selectedEdges.map((edge) => edge.id);
-              setSelectedEdgeIds((current) => current.length === edgeIds.length && current.every((id) => edgeIds.includes(id)) ? current : edgeIds);
+              // React Flow can briefly report an empty selection after an edge
+              // click while its controlled edge state is updating. Do not clear
+              // the explicit edge-click selection here; pane clicks clear it.
+              if (edgeIds.length > 0) {
+                setSelectedEdgeIds((current) => current.length === edgeIds.length && current.every((id) => edgeIds.includes(id)) ? current : edgeIds);
+              }
               const ids = selected.map((node) => node.id);
               if (ids.length > 0) {
                 // React Flow may emit the same selection repeatedly. Avoid
