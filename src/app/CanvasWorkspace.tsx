@@ -7,6 +7,7 @@ import {
   BackgroundVariant,
   Controls,
   MiniMap,
+  NodeResizer,
   Handle,
   Position,
   ReactFlow,
@@ -84,9 +85,14 @@ function CardImagePreview({ image }: { image: CanvasImageRecord }) {
   return src ? <img src={src} alt={image.name} /> : null;
 }
 
-function TemporaryCard({ data }: NodeProps<BoardNode>) {
+function TemporaryCard({ data, selected, id }: NodeProps<BoardNode>) {
   return (
-    <article className="board-card">
+    <>
+      <NodeResizer isVisible={!!selected} minWidth={180} minHeight={100} color="#8293aa" lineClassName="card-resize-line" handleClassName="card-resize-handle" onResizeEnd={(_, params) => {
+        const current = useCanvasStore.getState().nodes.find((node) => node.id === id);
+        if (current) void useCanvasStore.getState().saveNodePositions([{ ...current, position: { x: params.x, y: params.y }, width: params.width, height: params.height }]);
+      }} />
+      <article className="board-card">
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
@@ -94,14 +100,20 @@ function TemporaryCard({ data }: NodeProps<BoardNode>) {
       {data.description && <p>{data.description}</p>}
       <div className="board-card-grip">ドラッグして移動</div>
     </article>
+    </>
   );
 }
 
-function PageCard({ data }: NodeProps<BoardNode>) {
+function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
   const status = data.status ?? "uninvestigated";
   const url = safeExternalUrl(data.url);
   return (
-    <article className="page-card">
+    <>
+      <NodeResizer isVisible={!!selected} minWidth={210} minHeight={130} color="#8293aa" lineClassName="card-resize-line" handleClassName="card-resize-handle" onResizeEnd={(_, params) => {
+        const current = useCanvasStore.getState().nodes.find((node) => node.id === id);
+        if (current) void useCanvasStore.getState().saveNodePositions([{ ...current, position: { x: params.x, y: params.y }, width: params.width, height: params.height }]);
+      }} />
+      <article className="page-card">
       <Handle type="target" position={Position.Left} className="page-card-handle" />
       <Handle type="source" position={Position.Right} className="page-card-handle" />
       <div className="page-card-topline">
@@ -133,6 +145,7 @@ function PageCard({ data }: NodeProps<BoardNode>) {
       )}
       <div className="page-card-grip">カードを選択して情報を編集 · ドラッグして移動</div>
     </article>
+    </>
   );
 }
 
@@ -163,6 +176,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     updateNode,
     saveNodePositions,
     saveViewport,
+    undo,
   } = useCanvasStore();
   const [nodes, setNodes] = useState<BoardNode[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -174,6 +188,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [memo, setMemo] = useState("");
   const memoTextareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [previewImage, setPreviewImage] = useState<CanvasImageRecord | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState("");
   const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
@@ -204,6 +219,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         id: node.id,
         type: node.kind === "page" ? "page" : "board",
         position: node.position,
+        width: node.width,
+        height: node.height,
+        style: node.width || node.height ? { width: node.width, height: node.height } : undefined,
         data: {
           title: node.title,
           description: node.description,
@@ -345,10 +363,12 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const handleNodeDragStop = (_event: MouseEvent | TouchEvent, _node: BoardNode, flowNodes: BoardNode[]) => {
     const records: CanvasNodeRecord[] = flowNodes.map((node) => {
       const stored = storedNodes.find((item) => item.id === node.id);
-      return stored ? { ...stored, position: node.position } : {
+      return stored ? { ...stored, position: node.position, width: node.width ?? stored.width, height: node.height ?? stored.height } : {
         id: node.id,
         projectId,
         position: node.position,
+        width: node.width,
+        height: node.height,
         title: node.data.title,
         description: node.data.description,
         kind: node.data.kind,
@@ -362,6 +382,109 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       };
     });
     void saveNodePositions(records);
+  };
+
+  const handleExportProject = async () => {
+    const [project, projectNodes, projectImages, projectEdges, projectViewport] = await Promise.all([
+      db.projects.get(projectId),
+      db.canvasNodes.where("projectId").equals(projectId).toArray(),
+      db.canvasImages.where("projectId").equals(projectId).toArray(),
+      db.canvasEdges.where("projectId").equals(projectId).toArray(),
+      db.canvasViewports.get(projectId),
+    ]);
+    if (!project) return;
+    const imageData = await Promise.all(projectImages.map(async (image) => {
+      const bytes = new Uint8Array(await image.blob.arrayBuffer());
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      return { ...image, blob: { type: image.blob.type, base64: btoa(binary) } };
+    }));
+    const payload = {
+      format: "arg-investigation-board",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      project: { name: project.name },
+      nodes: projectNodes,
+      images: imageData,
+      edges: projectEdges,
+      viewport: projectViewport ?? null,
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = `${project.name.replace(/[\\/:*?"<>|]/g, "_") || "arg-project"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(objectUrl);
+  };
+
+  const handleImportProject = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const raw = JSON.parse(await file.text()) as {
+        format?: string; schemaVersion?: number;
+        nodes?: CanvasNodeRecord[];
+        images?: Array<Omit<CanvasImageRecord, "blob"> & { blob: { type?: string; base64: string } }>;
+        edges?: CanvasEdgeRecord[];
+        viewport?: { projectId?: string; x: number; y: number; zoom: number } | null;
+      };
+      if (raw.format !== "arg-investigation-board" || raw.schemaVersion !== 1 ||
+          !Array.isArray(raw.nodes) || !Array.isArray(raw.images) || !Array.isArray(raw.edges)) {
+        throw new Error("このファイルは対応しているARGボードのバックアップではありません。");
+      }
+      const nodeIds = new Set(raw.nodes.map((node) => node.id));
+      if (raw.nodes.some((node) => !node || typeof node.id !== "string" || !nodeIds.has(node.id) ||
+          typeof node.title !== "string" || !node.position || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y))) {
+        throw new Error("カード情報が正しくありません。");
+      }
+      const restoredImages: CanvasImageRecord[] = raw.images.map((image) => {
+        if (!image || typeof image.id !== "string" || !nodeIds.has(image.nodeId) || typeof image.blob?.base64 !== "string") {
+          throw new Error("画像情報が正しくありません。");
+        }
+        const binary = atob(image.blob.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return { ...image, projectId, blob: new Blob([bytes], { type: image.blob.type || image.mimeType || "application/octet-stream" }) };
+      });
+      const restoredNodes = raw.nodes.map((node) => ({ ...node, projectId }));
+      const restoredEdges = raw.edges.map((edge) => ({ ...edge, projectId }));
+      if (restoredEdges.some((edge) => !nodeIds.has(edge.source) || !nodeIds.has(edge.target))) {
+        throw new Error("接続線の参照先カードがありません。");
+      }
+      if (!window.confirm("現在のプロジェクトのカード・画像・接続線をバックアップの内容に置き換えます。\n現在のデータは上書きされます。先にエクスポートしておくことをおすすめします。\n\nインポートを続けますか？")) return;
+      await db.transaction("rw", [db.canvasNodes, db.canvasImages, db.canvasEdges, db.canvasViewports], async () => {
+        await db.canvasNodes.where("projectId").equals(projectId).delete();
+        await db.canvasImages.where("projectId").equals(projectId).delete();
+        await db.canvasEdges.where("projectId").equals(projectId).delete();
+        if (restoredNodes.length) await db.canvasNodes.bulkPut(restoredNodes);
+        if (restoredImages.length) await db.canvasImages.bulkPut(restoredImages);
+        if (restoredEdges.length) await db.canvasEdges.bulkPut(restoredEdges);
+        if (raw.viewport && [raw.viewport.x, raw.viewport.y, raw.viewport.zoom].every(Number.isFinite)) {
+          await db.canvasViewports.put({ projectId, x: raw.viewport.x, y: raw.viewport.y, zoom: raw.viewport.zoom, updatedAt: Date.now() });
+        } else {
+          await db.canvasViewports.delete(projectId);
+        }
+      });
+      setSelectedNodeId(null);
+      await loadCanvas(projectId);
+      window.alert("バックアップをインポートしました。");
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "バックアップを読み込めませんでした。");
+    }
+  };
+
+  const handleUndo = async () => {
+    const restored = await undo(projectId);
+    if (restored) {
+      setSelectedNodeId(null);
+      setPreviewImage(null);
+      await loadCanvas(projectId);
+    } else {
+      window.alert("これ以上元に戻せる操作がありません。");
+    }
   };
 
   const handleSavePage = (event: FormEvent<HTMLFormElement>) => {
@@ -393,6 +516,10 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
         <div className="canvas-toolbar-actions">
           <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
+          <button className="theme-toggle-button" type="button" onClick={() => void handleUndo()} title="Ctrl+Z">↶ 元に戻す</button>
+          <button className="theme-toggle-button" type="button" onClick={() => void handleExportProject()}>JSON書き出し</button>
+          <button className="theme-toggle-button" type="button" onClick={() => importInputRef.current?.click()}>JSON読み込み</button>
+          <input ref={importInputRef} className="sr-only" type="file" accept="application/json,.json" onChange={handleImportProject} />
           <button className="add-canvas-node" type="button" onClick={() => void addPageNode(projectId)}>＋ ページカードを追加</button>
         </div>
       </header>
@@ -411,6 +538,14 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
             onPaneClick={() => setSelectedNodeId(null)}
             onNodeDragStop={handleNodeDragStop}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+                const target = event.target as HTMLElement | null;
+                if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+                event.preventDefault();
+                void handleUndo();
+              }
+            }}
             onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
             defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
             fitView={!viewport}
