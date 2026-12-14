@@ -331,4 +331,5 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       set({ error: "キャンバスの表示位置を保存できませんでした。" });
     }
   },
+  });
 });
