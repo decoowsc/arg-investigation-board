@@ -439,8 +439,20 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               <section
                 className="page-images-section"
                 aria-label="ページ画像"
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={handleImageDrop}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (event.dataTransfer.types.includes("application/x-arg-image-id")) {
+                    event.dataTransfer.dropEffect = "move";
+                  }
+                }}
+                onDrop={(event) => {
+                  if (event.dataTransfer.types.includes("application/x-arg-image-id")) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                  }
+                  handleImageDrop(event);
+                }}
               >
                 <div className="page-images-heading">
                   <strong>画像資料</strong>
