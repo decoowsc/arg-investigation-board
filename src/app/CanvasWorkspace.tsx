@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
 import {
   addEdge,
   applyEdgeChanges,
@@ -114,7 +114,7 @@ function TemporaryCard({ data, selected, id }: NodeProps<BoardNode>) {
       <Handle type="source" position={Position.Right} className="page-card-handle" />
       <article
         className={`board-card${data.groupId ? " page-card-grouped" : ""}`}
-        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as React.CSSProperties : undefined}
+        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties : undefined}
       >
       {data.groupId && <div className="page-card-group-label">{data.groupName || "グループ"}</div>}
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
@@ -138,7 +138,7 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
       <Handle type="source" position={Position.Right} className="page-card-handle" />
       <article
         className={`page-card page-card-color-${data.cardColor ?? "default"}${data.groupId ? " page-card-grouped" : ""}`}
-        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as React.CSSProperties : undefined}
+        style={data.groupId ? { "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties : undefined}
       >
       {data.groupId && <div className="page-card-group-label">{data.groupName || "グループ"}</div>}
       <div className="page-card-topline">
@@ -527,7 +527,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Delete" || !selectedNode) return;
+      if (event.key !== "Delete" || (!selectedNode && selectedNodeIds.length < 2)) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target;
       if (target instanceof HTMLElement && (
@@ -540,7 +540,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedNode?.id, projectId, deleteNode]);
+  }, [selectedNode?.id, selectedNodeIds, storedNodes, projectId, deleteNode, checkpoint, loadCanvas]);
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
