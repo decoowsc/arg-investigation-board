@@ -746,3 +746,12 @@ button { cursor: pointer; }
   color: #8791a0;
   font-size: 9px;
 }
+
+
+/* Image drag-and-drop target */
+.page-images-section {
+  border-radius: 8px;
+}
+.page-images-section:has(.page-image-item) {
+  transition: background-color .15s, outline-color .15s;
+}
