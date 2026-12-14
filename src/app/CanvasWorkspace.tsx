@@ -479,9 +479,15 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const handleUndo = async () => {
     const restored = await undo(projectId);
     if (restored) {
-      setSelectedNodeId(null);
-      setPreviewImage(null);
-      await loadCanvas(projectId);
+      const restoredState = useCanvasStore.getState();
+      const restoredNodes = restoredState.nodes.filter((node) => node.projectId === projectId);
+      if (selectedNodeId && !restoredNodes.some((node) => node.id === selectedNodeId)) {
+        setSelectedNodeId(null);
+      }
+      if (previewImage) {
+        const restoredImage = restoredState.images.find((image) => image.id === previewImage.id);
+        setPreviewImage(restoredImage ?? null);
+      }
     } else {
       window.alert("これ以上元に戻せる操作がありません。");
     }
