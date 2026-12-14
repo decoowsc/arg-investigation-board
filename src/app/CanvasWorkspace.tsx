@@ -813,13 +813,15 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 </div>
                 <p className="page-images-hint">画像をここへドラッグ＆ドロップ、またはコピーした画像を Ctrl+V で貼り付けできます。画像はこのブラウザ内に保存されます。</p>
               </section>
-              <div className="memo-save-status" aria-live="polite">{memoSaveState === "saving" ? "メモを保存中…" : "✓ メモは自動保存されます"}</div>
-              <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
-                <option value="uninvestigated">未調査</option>
-                <option value="investigating">調査中</option>
-                <option value="completed">調査済み</option>
-              </select></label>
-              <button className="delete-page-button" type="button" onClick={() => void handleDeleteSelectedNode()}>このカードを削除</button>
+              <div className="page-inspector-actions">
+                <div className="memo-save-status" aria-live="polite">{memoSaveState === "saving" ? "メモを保存中…" : "✓ メモは自動保存されます"}</div>
+                <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+                  <option value="uninvestigated">未調査</option>
+                  <option value="investigating">調査中</option>
+                  <option value="completed">調査済み</option>
+                </select></label>
+                <button className="delete-page-button" type="button" onClick={() => void handleDeleteSelectedNode()}>このカードを削除</button>
+              </div>
             </div>
           </form>
         )}
