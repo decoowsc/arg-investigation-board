@@ -64,7 +64,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
           nodes = [welcomeNode];
         }
         const viewport = await db.canvasViewports.get(projectId);
-        return { nodes, viewport: viewport ?? null };
+        const images = await db.canvasImages.where("projectId").equals(projectId).sortBy("order");
+        return { nodes, images, viewport: viewport ?? null };
       });
       set({ ...result, isLoading: false });
     } catch {
@@ -114,7 +115,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   loadNodeImages: async (projectId, nodeId) => {
     try {
-      const images = await db.canvasImages.where("nodeId").equals(nodeId).sortBy("order");
+      const images = await db.canvasImages.where("projectId").equals(projectId).sortBy("order");
       set((state) => state.nodes.some((node) => node.id === nodeId && node.projectId === projectId)
         ? { images, error: null }
         : state);
