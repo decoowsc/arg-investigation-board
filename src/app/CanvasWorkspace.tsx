@@ -548,10 +548,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     });
   };
 
-  const handleSavePage = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    saveCurrentPage();
-  };
 
   useEffect(() => {
     const handleSaveShortcut = (event: KeyboardEvent) => {
@@ -593,7 +589,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <aside className={`page-index-sidebar${pageListOpen ? " is-open" : " is-closed"}`}>
           <button type="button" className="page-index-tab" onClick={() => setPageListOpen((open) => !open)} aria-expanded={pageListOpen}>
             <span>一覧</span>
-            <span aria-hidden="true">↓</span>
+            <span aria-hidden="true">{pageListOpen ? "‹" : "›"}</span>
           </button>
           {pageListOpen && <div className="page-index-panel">
             <div className="page-index-heading">
@@ -657,7 +653,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           </ReactFlow>
         </section>
         {selectedNode && (
-          <form className="page-inspector" onSubmit={handleSavePage}>
+          <form className="page-inspector" onSubmit={(event) => event.preventDefault()}>
             <div className="page-inspector-heading">
               <div>
                 <span className="eyebrow">PAGE CARD EDITOR</span>
@@ -749,7 +745,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <option value="investigating">調査中</option>
                 <option value="completed">調査済み</option>
               </select></label>
-              <button className="save-page-button" type="submit">変更を保存</button>
               <button className="delete-page-button" type="button" onClick={() => void handleDeleteSelectedNode()}>このカードを削除</button>
             </div>
           </form>
