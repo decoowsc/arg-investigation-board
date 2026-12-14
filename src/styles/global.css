@@ -1371,7 +1371,8 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
 }
 
 
-/* Mobile editor: keep status and delete controls persistently visible. */
+
+/* Mobile editor: the whole inspector content scrolls naturally; no pinned actions. */
 @media (max-width: 760px) {
   .page-inspector {
     display: flex;
@@ -1387,9 +1388,8 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
     margin-bottom: 10px;
   }
   .page-inspector-fields {
-    display: flex;
+    display: block;
     flex: 1 1 auto;
-    flex-direction: column;
     min-height: 0;
     max-height: none;
     overflow-x: hidden;
@@ -1399,28 +1399,20 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
     -webkit-overflow-scrolling: touch;
   }
   .page-inspector-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 4;
+    position: static;
     display: flex;
-    flex: 0 0 auto;
     flex-direction: column;
     gap: 8px;
-    margin: 8px -2px 0;
-    padding: 10px 2px 2px;
-    border-top: 1px solid #e2e7ee;
-    background: #fff;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
   .page-inspector-actions .memo-save-status { margin: 0; }
   .page-inspector-actions label { gap: 4px; }
   .page-inspector-actions label select { min-height: 38px; }
   .page-inspector-actions .delete-page-button {
-    flex: 0 0 auto;
     min-height: 42px;
     margin: 0;
-  }
-  .theme-dark .page-inspector-actions {
-    border-color: #394657;
-    background: #252e3a;
   }
 }
