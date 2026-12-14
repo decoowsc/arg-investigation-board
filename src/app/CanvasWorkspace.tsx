@@ -177,6 +177,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     saveNodePositions,
     saveViewport,
     undo,
+    checkpoint,
   } = useCanvasStore();
   const [nodes, setNodes] = useState<BoardNode[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -455,6 +456,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         throw new Error("接続線の参照先カードがありません。");
       }
       if (!window.confirm("現在のプロジェクトのカード・画像・接続線をバックアップの内容に置き換えます。\n現在のデータは上書きされます。先にエクスポートしておくことをおすすめします。\n\nインポートを続けますか？")) return;
+      await checkpoint(projectId);
       await db.transaction("rw", [db.canvasNodes, db.canvasImages, db.canvasEdges, db.canvasViewports], async () => {
         await db.canvasNodes.where("projectId").equals(projectId).delete();
         await db.canvasImages.where("projectId").equals(projectId).delete();
@@ -486,6 +488,19 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       window.alert("これ以上元に戻せる操作がありません。");
     }
   };
+
+
+  useEffect(() => {
+    const handleUndoShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")) return;
+      event.preventDefault();
+      void handleUndo();
+    };
+    window.addEventListener("keydown", handleUndoShortcut);
+    return () => window.removeEventListener("keydown", handleUndoShortcut);
+  }, [projectId, undo]);
 
   const handleSavePage = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -538,14 +553,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
             onPaneClick={() => setSelectedNodeId(null)}
             onNodeDragStop={handleNodeDragStop}
-            onKeyDown={(event) => {
-              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-                const target = event.target as HTMLElement | null;
-                if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
-                event.preventDefault();
-                void handleUndo();
-              }
-            }}
             onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
             defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
             fitView={!viewport}
