@@ -11,7 +11,7 @@ interface CanvasState {
   error: string | null;
   loadCanvas: (projectId: string) => Promise<void>;
   addNode: (projectId: string) => Promise<void>;
-  addPageNode: (projectId: string) => Promise<void>;
+  addPageNode: (projectId: string, pageNumber?: string) => Promise<void>;
   updateNode: (node: CanvasNodeRecord) => Promise<void>;
   deleteNode: (projectId: string, nodeId: string) => Promise<void>;
   saveEdges: (projectId: string, edges: CanvasEdgeRecord[]) => Promise<void>;
@@ -23,6 +23,7 @@ interface CanvasState {
   saveViewport: (projectId: string, viewport: { x: number; y: number; zoom: number }) => Promise<void>;
   undo: (projectId: string) => Promise<boolean>;
   checkpoint: (projectId: string) => Promise<void>;
+  restoreProjectBackup: (projectId: string) => Promise<boolean>;
 }
 
 const compressImageFile = async (file: File): Promise<{ blob: Blob; mimeType: string }> => {
@@ -84,6 +85,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       edges: await db.canvasEdges.where("projectId").equals(projectId).toArray(),
       viewport: await db.canvasViewports.get(projectId),
     };
+    await db.projectBackups.put({ projectId, createdAt: Date.now(), ...snapshot });
     const stack = history.get(projectId) ?? [];
     stack.push(snapshot);
     if (stack.length > 30) stack.shift();
@@ -147,7 +149,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     }
   },
 
-  addPageNode: async (projectId) => {
+  addPageNode: async (projectId, requestedPageNumber) => {
     try {
       await captureSnapshot(projectId);
       const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
@@ -165,7 +167,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
           "",
         ),
         kind: "page",
-        pageNumber: String(nextPageNumber),
+        pageNumber: requestedPageNumber ?? String(nextPageNumber),
         url: "",
         searchWords: [],
         status: "uninvestigated",
@@ -322,6 +324,35 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
   checkpoint: async (projectId) => {
     await captureSnapshot(projectId);
+  },
+
+  restoreProjectBackup: async (projectId) => {
+    const backup = await db.projectBackups.get(projectId);
+    if (!backup) return false;
+    try {
+      await db.transaction("rw", [db.canvasNodes, db.canvasImages, db.canvasEdges, db.canvasViewports], async () => {
+        await db.canvasNodes.where("projectId").equals(projectId).delete();
+        await db.canvasImages.where("projectId").equals(projectId).delete();
+        await db.canvasEdges.where("projectId").equals(projectId).delete();
+        await db.canvasViewports.delete(projectId);
+        if (backup.nodes.length) await db.canvasNodes.bulkPut(backup.nodes);
+        if (backup.images.length) await db.canvasImages.bulkPut(backup.images);
+        if (backup.edges.length) await db.canvasEdges.bulkPut(backup.edges);
+        if (backup.viewport) await db.canvasViewports.put(backup.viewport);
+      });
+      set((state) => ({
+        nodes: [...state.nodes.filter((node) => node.projectId !== projectId), ...backup.nodes],
+        images: [...state.images.filter((image) => image.projectId !== projectId), ...backup.images],
+        edges: [...state.edges.filter((edge) => edge.projectId !== projectId), ...backup.edges],
+        viewport: backup.viewport ?? null,
+        error: null,
+      }));
+      await db.projectBackups.delete(projectId);
+      return true;
+    } catch {
+      set({ error: "自動バックアップを復元できませんでした。" });
+      return false;
+    }
   },
 
   undo: async (projectId) => {
