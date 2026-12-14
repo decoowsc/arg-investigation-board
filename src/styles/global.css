@@ -949,26 +949,28 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   height: 100%;
   z-index: 5;
 }
-.page-index-sidebar.is-open { width: 238px; }
-.page-index-sidebar.is-closed { width: 34px; }
+.page-index-sidebar.is-open { width: 250px; }
+.page-index-sidebar.is-closed { width: 46px; }
 .page-index-tab {
   display: flex;
-  flex: 0 0 34px;
+  flex: 0 0 46px;
+  width: 46px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 10px 5px;
+  gap: 5px;
+  padding: 10px 4px;
   border: 1px solid #e0e5ec;
   border-radius: 10px;
   background: #fff;
   color: #596577;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  writing-mode: vertical-rl;
+  writing-mode: horizontal-tb;
   cursor: pointer;
 }
-.page-index-tab span:first-child { font-size: 17px; line-height: 1; }
+.page-index-tab span:first-child { order: 1; font-size: 11px; line-height: 1.2; }
+.page-index-tab span:last-child { order: 2; font-size: 15px; line-height: 1; }
 .page-index-panel {
   display: flex;
   flex: 1;
@@ -1066,7 +1068,7 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
     left: 8px;
     height: auto;
   }
-  .page-index-sidebar.is-open { width: 190px; }
-  .page-index-sidebar.is-closed { width: 30px; }
-  .page-index-tab { flex-basis: 30px; }
+  .page-index-sidebar.is-open { width: 202px; }
+  .page-index-sidebar.is-closed { width: 42px; }
+  .page-index-tab { flex-basis: 42px; width: 42px; }
 }
