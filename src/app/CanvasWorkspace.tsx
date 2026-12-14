@@ -216,18 +216,20 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   useEffect(() => {
     let cancelled = false;
     const refreshStorageInfo = async () => {
-      const [projectNodes, projectImages, projectEdges, projectViewport, estimate] = await Promise.all([
+      const [projectNodes, projectImages, projectEdges, projectViewport, backup, estimate] = await Promise.all([
         db.canvasNodes.where("projectId").equals(projectId).toArray(),
         db.canvasImages.where("projectId").equals(projectId).toArray(),
         db.canvasEdges.where("projectId").equals(projectId).toArray(),
         db.canvasViewports.get(projectId),
+        db.projectBackups.get(projectId),
         navigator.storage?.estimate ? navigator.storage.estimate() : Promise.resolve(undefined),
       ]);
       const nodeBytes = new Blob([JSON.stringify(projectNodes)]).size;
       const imageBytes = projectImages.reduce((total, image) => total + image.blob.size, 0);
       const otherBytes = new Blob([JSON.stringify(projectEdges), JSON.stringify(projectViewport ?? null)]).size;
+      const backupBytes = backup ? new Blob([JSON.stringify(backup.nodes), JSON.stringify(backup.edges), JSON.stringify(backup.viewport ?? null)]).size + backup.images.reduce((total, image) => total + image.blob.size, 0) : 0;
       if (!cancelled) setStorageInfo({
-        projectBytes: nodeBytes + imageBytes + otherBytes,
+        projectBytes: nodeBytes + imageBytes + otherBytes + backupBytes,
         usage: estimate?.usage,
         quota: estimate?.quota,
       });
