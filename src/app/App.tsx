@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { db } from "../db/database";
+import type { CanvasEdgeRecord, CanvasImageRecord, CanvasNodeRecord, CanvasViewportRecord } from "../types/canvas";
 import { useProjectStore } from "../stores/projectStore";
 import CanvasWorkspace from "./CanvasWorkspace";
 
@@ -49,54 +50,59 @@ function App() {
   const handleOpenSample = async () => {
     try {
       let sampleId = (await db.appSettings.get("sampleProjectId"))?.value;
-      let sampleProject = sampleId ? useProjectStore.getState().projects.find((project) => project.id === sampleId) : undefined;
+      const existingProject = sampleId
+        ? useProjectStore.getState().projects.find((project) => project.id === sampleId)
+        : undefined;
 
-      if (!sampleProject) {
+      if (!existingProject) {
         await createProject("サンプル");
         sampleId = useProjectStore.getState().activeProjectId ?? undefined;
         if (!sampleId) throw new Error("サンプルプロジェクトを作成できませんでした。");
+      }
+      if (!sampleId) throw new Error("サンプルプロジェクトを開けませんでした。");
 
-        const now = Date.now();
-        const topId = crypto.randomUUID();
-        const newsId = crypto.randomUUID();
-        const contactId = crypto.randomUUID();
-        const nodes = [
-          {
-            id: topId, projectId: sampleId, position: { x: -185.26089364759207, y: 19.403735272099553 },
-            title: "TOP", description: "", kind: "page" as const, createdAt: now, updatedAt: now,
-            pageNumber: "1", url: "https://x.com/deco_otaku", searchWords: [], status: "completed" as const,
-            width: 314, height: 156, memo: "", cardColor: "default" as const,
-          },
-          {
-            id: newsId, projectId: sampleId, position: { x: 210.4862478960143, y: -56.496547051399915 },
-            title: "ニュース", description: "", kind: "page" as const, createdAt: now + 1, updatedAt: now + 1,
-            pageNumber: "2", url: "https://x.com/deco_otaku", searchWords: ["事件", "警察"], status: "investigating" as const,
-            width: 330, height: 141, memo: "", cardColor: "blue" as const,
-          },
-          {
-            id: contactId, projectId: sampleId, position: { x: 209.29461427778847, y: 130.5656710055152 },
-            title: "問い合わせ", description: "", kind: "page" as const, createdAt: now + 2, updatedAt: now + 2,
-            pageNumber: "5", url: "https://x.com/deco_otaku", searchWords: ["メール"], status: "uninvestigated" as const,
-            width: 328, height: 139, memo: "", cardColor: "yellow" as const,
-          },
-        ];
-        const edges = [
-          { id: crypto.randomUUID(), projectId: sampleId, source: topId, target: newsId, type: "smoothstep" },
-          { id: crypto.randomUUID(), projectId: sampleId, source: topId, target: contactId, type: "smoothstep" },
-        ];
-        await db.transaction("rw", [db.canvasNodes, db.canvasEdges, db.canvasViewports, db.appSettings], async () => {
-          await db.canvasNodes.bulkAdd(nodes);
-          await db.canvasEdges.bulkAdd(edges);
-          await db.canvasViewports.put({
-            projectId: sampleId!, x: 399.04257629712356, y: 249.4893428854196,
-            zoom: 1.088188204120155, updatedAt: now,
-          });
+      // Refresh the built-in sample once when its data version changes.
+      const sampleVersion = (await db.appSettings.get("sampleProjectVersion"))?.value;
+      if (sampleVersion !== "2") {
+        const response = await fetch(`${import.meta.env.BASE_URL}sample.json`);
+        if (!response.ok) throw new Error("サンプルデータを読み込めませんでした。");
+        const payload = await response.json() as {
+          nodes: CanvasNodeRecord[];
+          images: Array<Omit<CanvasImageRecord, "blob"> & { blob: { type: string; base64: string } }>;
+          edges: CanvasEdgeRecord[];
+          viewport: Omit<CanvasViewportRecord, "projectId"> | null;
+        };
+
+        const nodes = payload.nodes.map((node) => ({ ...node, projectId: sampleId! }));
+        const images: CanvasImageRecord[] = payload.images.map((image) => {
+          const binary = atob(image.blob.base64);
+          const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+          return {
+            ...image,
+            projectId: sampleId!,
+            blob: new Blob([bytes], { type: image.blob.type || image.mimeType }),
+          };
+        });
+        const edges = payload.edges.map((edge) => ({ ...edge, projectId: sampleId! }));
+        await db.transaction("rw", [
+          db.canvasNodes, db.canvasImages, db.canvasEdges, db.canvasViewports, db.appSettings,
+        ], async () => {
+          await db.canvasNodes.where("projectId").equals(sampleId!).delete();
+          await db.canvasImages.where("projectId").equals(sampleId!).delete();
+          await db.canvasEdges.where("projectId").equals(sampleId!).delete();
+          await db.canvasViewports.delete(sampleId!);
+          if (nodes.length) await db.canvasNodes.bulkAdd(nodes);
+          if (images.length) await db.canvasImages.bulkAdd(images);
+          if (edges.length) await db.canvasEdges.bulkAdd(edges);
+          if (payload.viewport) {
+            await db.canvasViewports.put({ ...payload.viewport, projectId: sampleId! });
+          }
           await db.appSettings.put({ key: "sampleProjectId", value: sampleId! });
+          await db.appSettings.put({ key: "sampleProjectVersion", value: "2" });
         });
         await loadProjects();
       }
 
-      if (!sampleId) throw new Error("サンプルプロジェクトを開けませんでした。");
       await selectProject(sampleId);
       openCanvas(sampleId);
     } catch (error) {
