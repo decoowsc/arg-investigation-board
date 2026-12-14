@@ -222,6 +222,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const memoTextareaRef = useRef<HTMLTextAreaElement>(null);
   const memoSelectionRef = useRef({ start: 0, end: 0 });
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [groupEditorOpen, setGroupEditorOpen] = useState(false);
   const [groupColor, setGroupColor] = useState("#dce9f7");
   const imageInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -339,6 +340,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           onOpenGroupEditor: (memberIds: string[]) => {
             setSelectedNodeId(null);
             setSelectedNodeIds(memberIds);
+            setGroupEditorOpen(true);
           },
         },
       };
@@ -828,7 +830,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       </header>
 
       {error && <p className="error-message canvas-error" role="alert">{error}</p>}
-      {selectedNodeIds.length >= 2 && (
+      {(selectedNodeIds.length >= 2 || groupEditorOpen) && (
         <div className="selection-toolbar" role="toolbar" aria-label="複数カード操作">
           <strong>{selectedNodeIds.length} 件選択中</strong>
           <button type="button" onClick={() => void handleDeleteMultiple()}>一括削除</button>
@@ -931,8 +933,16 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onNodeClick={(_event, node) => {
               if (node.type !== "group") setSelectedNodeId(node.id);
             }}
-            onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); }}
-            onSelectionChange={({ nodes: selected }) => setSelectedNodeIds(selected.map((node) => node.id))}
+            onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); setGroupEditorOpen(false); }}
+            onSelectionChange={({ nodes: selected }) => {
+              const ids = selected.map((node) => node.id);
+              if (ids.length > 0) {
+                setSelectedNodeIds(ids);
+                setGroupEditorOpen(false);
+              } else if (!groupEditorOpen) {
+                setSelectedNodeIds([]);
+              }
+            }}
             onNodeDragStop={handleNodeDragStop}
             onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
             defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
