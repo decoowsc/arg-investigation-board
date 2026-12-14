@@ -451,7 +451,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                       key={image.id}
                       draggable
                       onDragStart={(event) => {
-                        event.preventDefault();
                         event.stopPropagation();
                         event.dataTransfer.setData("application/x-arg-image-id", image.id);
                         event.dataTransfer.effectAllowed = "move";
