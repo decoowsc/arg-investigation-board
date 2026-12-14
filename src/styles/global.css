@@ -1559,3 +1559,21 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .selection-toolbar { gap: 5px; padding: 7px; }
   .selection-toolbar button, .selection-toolbar select { min-height: 32px; }
 }
+
+
+/* Keep the canvas edge-to-edge with no strip below the workspace. */
+.canvas-shell {
+  height: 100dvh;
+  min-height: 100dvh;
+  padding-bottom: 0;
+}
+.canvas-shell .canvas-footer {
+  padding-bottom: 0;
+}
+@media (max-width: 760px) {
+  .canvas-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    padding-bottom: 0;
+  }
+}
