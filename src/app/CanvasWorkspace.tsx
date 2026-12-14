@@ -184,7 +184,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     saveViewport,
     undo,
     checkpoint,
-    restoreProjectBackup,
   } = useCanvasStore();
   const [nodes, setNodes] = useState<BoardNode[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -204,7 +203,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [pageListOpen, setPageListOpen] = useState(true);
   const [pageSearch, setPageSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "uninvestigated" | "investigating" | "completed">("all");
-  const [backupAvailable, setBackupAvailable] = useState(false);
   const [storageInfo, setStorageInfo] = useState<{ projectBytes: number; usage?: number; quota?: number } | null>(null);
   const [cardColor, setCardColor] = useState<NonNullable<CanvasNodeRecord["cardColor"]>>("default");
   const flowInstanceRef = useRef<ReactFlowInstance<BoardNode, BoardEdge> | null>(null);
@@ -221,13 +219,11 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         db.canvasImages.where("projectId").equals(projectId).toArray(),
         db.canvasEdges.where("projectId").equals(projectId).toArray(),
         db.canvasViewports.get(projectId),
-        db.projectBackups.get(projectId),
         navigator.storage?.estimate ? navigator.storage.estimate() : Promise.resolve(undefined),
       ]);
       const nodeBytes = new Blob([JSON.stringify(projectNodes)]).size;
       const imageBytes = projectImages.reduce((total, image) => total + image.blob.size, 0);
       const otherBytes = new Blob([JSON.stringify(projectEdges), JSON.stringify(projectViewport ?? null)]).size;
-      const backupBytes = backup ? new Blob([JSON.stringify(backup.nodes), JSON.stringify(backup.edges), JSON.stringify(backup.viewport ?? null)]).size + backup.images.reduce((total, image) => total + image.blob.size, 0) : 0;
       if (!cancelled) setStorageInfo({
         projectBytes: nodeBytes + imageBytes + otherBytes,
         usage: estimate?.usage,
@@ -235,10 +231,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       });
     };
     void refreshStorageInfo();
-    const onStorageChange = () => {
-      void refreshStorageInfo();
-      void db.projectBackups.get(projectId).then((backup) => { if (!cancelled) setBackupAvailable(!!backup); });
-    };
+    const onStorageChange = () => { void refreshStorageInfo(); };
     window.addEventListener("focus", onStorageChange);
     return () => { cancelled = true; window.removeEventListener("focus", onStorageChange); };
   }, [projectId, storedNodes, images, edges]);
@@ -327,7 +320,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         status,
         memo,
         cardColor,
-      }).then(() => { setMemoSaveState("saved"); setBackupAvailable(true); });
+      }).then(() => { setMemoSaveState("saved"); });
     }, 350);
     return () => window.clearTimeout(timer);
   }, [selectedNode?.id, selectedNode?.updatedAt, pageNumber, title, url, searchWordsText, status, memo, cardColor, updateNode]);
@@ -617,7 +610,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <div className="canvas-toolbar-actions">
           <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleUndo()} title="Ctrl+Z">↶ 元に戻す</button>
-          <button className="theme-toggle-button" type="button" disabled={!backupAvailable} onClick={() => void handleRestoreBackup()}>自動復元</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleExportProject()}>JSON書き出し</button>
           <button className="theme-toggle-button" type="button" onClick={() => importInputRef.current?.click()}>JSON読み込み</button>
           <input ref={importInputRef} className="sr-only" type="file" accept="application/json,.json" onChange={handleImportProject} />
