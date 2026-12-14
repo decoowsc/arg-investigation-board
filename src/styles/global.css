@@ -1589,3 +1589,36 @@ body:has(.canvas-shell) {
     min-height: 0;
   }
 }
+
+
+/* Compact storage details in the canvas toolbar. */
+.canvas-toolbar-actions .storage-usage-indicator {
+  display: block;
+  flex: 0 1 auto;
+  max-width: 360px;
+  padding: 0 5px;
+  color: #929baa;
+  font-size: 9px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.theme-dark .canvas-toolbar-actions .storage-usage-indicator {
+  color: #aeb9c8;
+}
+.theme-dark .dashboard-create button:not(:disabled):hover {
+  background: #c8d4e3;
+  color: #202733;
+}
+.dashboard-create button {
+  transition: background-color .15s ease, color .15s ease;
+}
+@media (max-width: 760px) {
+  .canvas-toolbar-actions .storage-usage-indicator {
+    order: 2;
+    width: 100%;
+    max-width: none;
+    padding: 2px 3px 4px;
+    font-size: 8px;
+    white-space: normal;
+  }
+}
