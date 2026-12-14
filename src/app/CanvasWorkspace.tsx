@@ -34,7 +34,7 @@ const statusLabels = {
 } as const;
 
 function renderMemoPreview(value: string): ReactNode {
-  const pattern = /(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|~~[^~]+~~)/g;
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~)/g;
   return value.split(pattern).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
