@@ -18,6 +18,7 @@ import {
   type Connection,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { db } from "../db/database";
 import { useCanvasStore } from "../stores/canvasStore";
 import type { CanvasEdgeRecord, CanvasImageRecord, CanvasNodeRecord } from "../types/canvas";
 
@@ -86,6 +87,8 @@ function CardImagePreview({ image }: { image: CanvasImageRecord }) {
 function TemporaryCard({ data }: NodeProps<BoardNode>) {
   return (
     <article className="board-card">
+      <Handle type="target" position={Position.Left} className="page-card-handle" />
+      <Handle type="source" position={Position.Right} className="page-card-handle" />
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
       <h3>{data.title}</h3>
       {data.description && <p>{data.description}</p>}
@@ -183,7 +186,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   useEffect(() => {
     let cancelled = false;
     void db.appSettings.get("darkMode").then((setting) => {
-      if (!cancelled) setDarkMode(setting?.value === true);
+      if (!cancelled) setDarkMode(setting?.value === "true");
     });
     return () => { cancelled = true; };
   }, []);
@@ -191,7 +194,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const toggleDarkMode = () => {
     const next = !darkMode;
     setDarkMode(next);
-    void db.appSettings.put({ key: "darkMode", value: next });
+    void db.appSettings.put({ key: "darkMode", value: String(next) });
   };
 
   const convertedNodes = useMemo(
@@ -301,8 +304,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
   const handleConnect = (connection: Connection) => {
     if (!connection.source || !connection.target || connection.source === connection.target) return;
-    const next = addEdge({ ...connection, id: crypto.randomUUID(), type: "smoothstep" }, edges as BoardEdge[]);
-    void saveEdges(projectId, next as BoardEdge[]);
+    const next = addEdge({ ...connection, id: crypto.randomUUID(), type: "smoothstep" }, edges as BoardEdge[])
+      .map((edge) => ({ ...edge, projectId }));
+    void saveEdges(projectId, next);
   };
 
   const handleEdgesChange = (changes: EdgeChange<BoardEdge>[]) => {
