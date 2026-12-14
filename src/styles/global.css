@@ -1504,10 +1504,10 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   height: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 2px solid color-mix(in srgb, var(--group-color) 78%, #8793a5);
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--group-color) 22%, white);
-  box-shadow: 0 5px 22px color-mix(in srgb, var(--group-color) 18%, transparent);
+  border: 2px solid color-mix(in srgb, var(--group-color) 88%, #718096);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--group-color) 14%, white);
+  box-shadow: none;
   pointer-events: none;
 }
 .group-frame-content > span {
@@ -1515,9 +1515,9 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   max-width: 100%;
   overflow: hidden;
   padding: 3px 9px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--group-color) 58%, white);
-  color: #42536a;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--group-color) 72%, white);
+  color: #34445b;
   font-size: 10px;
   font-weight: 750;
   text-overflow: ellipsis;
@@ -1629,10 +1629,11 @@ body:has(.canvas-shell) {
 }
 
 .theme-dark .group-frame-content {
-  background: color-mix(in srgb, var(--group-color) 18%, #202833);
-  border-color: color-mix(in srgb, var(--group-color) 72%, #64748b);
+  background: color-mix(in srgb, var(--group-color) 30%, #202833);
+  border-color: color-mix(in srgb, var(--group-color) 86%, #e0e8f2);
+  box-shadow: none;
 }
 .theme-dark .group-frame-content > span {
-  background: color-mix(in srgb, var(--group-color) 42%, #263244);
-  color: #e4eaf2;
+  background: color-mix(in srgb, var(--group-color) 68%, #263244);
+  color: #f4f7fb;
 }
