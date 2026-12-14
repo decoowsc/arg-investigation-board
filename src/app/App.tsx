@@ -18,11 +18,19 @@ function App() {
   const [newProjectName, setNewProjectName] = useState("");
   const [showCanvas, setShowCanvas] = useState(false);
   const [canvasRouteLoaded, setCanvasRouteLoaded] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const activeProject = projects.find((project) => project.id === activeProjectId);
 
   useEffect(() => {
     void loadProjects();
+    void db.appSettings.get("darkMode").then((setting) => setDarkMode(setting?.value === "true"));
   }, [loadProjects]);
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    void db.appSettings.put({ key: "darkMode", value: String(next) });
+  };
 
   useEffect(() => {
     if (isLoading || canvasRouteLoaded || !activeProjectId) return;
@@ -76,7 +84,7 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell${darkMode ? " theme-dark" : ""}`}>
       <header className="app-header">
         <a className="brand" href="#home" aria-label="ARG Investigation Board ホーム">
           <div className="brand-mark" aria-hidden="true">A</div>
@@ -85,7 +93,10 @@ function App() {
             <p>ARG調査を、ひとつのキャンバスに。</p>
           </div>
         </a>
-        <span className="version-label">EARLY DEVELOPMENT · PHASE 2</span>
+        <div className="app-header-actions">
+          <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
+          <span className="version-label">EARLY DEVELOPMENT · PHASE 2</span>
+        </div>
       </header>
 
       <section className="workspace">
