@@ -14,20 +14,74 @@ import "@xyflow/react/dist/style.css";
 import { useCanvasStore } from "../stores/canvasStore";
 import type { CanvasNodeRecord } from "../types/canvas";
 
-type BoardNode = Node<{ title: string; description: string }, "board">;
+interface CardData {
+  title: string;
+  description: string;
+  kind?: "page" | "temporary";
+  pageNumber?: string;
+  url?: string;
+  searchWords?: string[];
+  status?: "uninvestigated" | "investigating" | "completed";
+}
 
-function BoardCard({ data }: NodeProps<BoardNode>) {
+type BoardNode = Node<CardData, "board" | "page">;
+
+const statusLabels = {
+  uninvestigated: "未調査",
+  investigating: "調査中",
+  completed: "調査済み",
+} as const;
+
+function safeExternalUrl(value?: string) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function TemporaryCard({ data }: NodeProps<BoardNode>) {
   return (
     <article className="board-card">
       <span className="board-card-kicker">ARG BOARD · TEMPORARY CARD</span>
       <h3>{data.title}</h3>
-      <p>{data.description}</p>
+      {data.description && <p>{data.description}</p>}
       <div className="board-card-grip">ドラッグして移動</div>
     </article>
   );
 }
 
-const nodeTypes = { board: BoardCard };
+function PageCard({ data }: NodeProps<BoardNode>) {
+  const status = data.status ?? "uninvestigated";
+  const url = safeExternalUrl(data.url);
+  return (
+    <article className="page-card">
+      <div className="page-card-topline">
+        <span className="page-card-number">PAGE {data.pageNumber || "—"}</span>
+        <span className={`page-status page-status-${status}`}>{statusLabels[status]}</span>
+      </div>
+      <h3>{data.title || "タイトル未設定"}</h3>
+      {url ? (
+        <a className="page-card-url nodrag nopan" href={url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+          <span aria-hidden="true">↗</span> ページを開く
+        </a>
+      ) : (
+        <span className="page-card-no-url">URL未登録</span>
+      )}
+      {data.searchWords && data.searchWords.length > 0 && (
+        <div className="page-card-tags">
+          {data.searchWords.slice(0, 5).map((word, index) => <span key={`${word}-${index}`}>{word}</span>)}
+          {data.searchWords.length > 5 && <small>+{data.searchWords.length - 5}</small>}
+        </div>
+      )}
+      <div className="page-card-grip">カードを選択して情報を編集 · ドラッグして移動</div>
+    </article>
+  );
+}
+
+const nodeTypes = { board: TemporaryCard, page: PageCard };
 
 interface CanvasWorkspaceProps {
   projectId: string;
@@ -43,28 +97,57 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     error,
     loadCanvas,
     addNode,
+    addPageNode,
+    updateNode,
     saveNodePositions,
     saveViewport,
   } = useCanvasStore();
   const [nodes, setNodes] = useState<BoardNode[]>([]);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [pageNumber, setPageNumber] = useState("");
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const [searchWordsText, setSearchWordsText] = useState("");
+  const [status, setStatus] = useState<NonNullable<CanvasNodeRecord["status"]>>("uninvestigated");
 
   useEffect(() => {
     void loadCanvas(projectId);
   }, [projectId, loadCanvas]);
 
   const convertedNodes = useMemo(
-    () => storedNodes.map((node): BoardNode => ({
-      id: node.id,
-      type: "board",
-      position: node.position,
-      data: { title: node.title, description: node.description },
-    })),
-    [storedNodes],
+    () => storedNodes
+      .filter((node) => node.projectId === projectId)
+      .map((node): BoardNode => ({
+        id: node.id,
+        type: node.kind === "page" ? "page" : "board",
+        position: node.position,
+        data: {
+          title: node.title,
+          description: node.description,
+          kind: node.kind,
+          pageNumber: node.pageNumber,
+          url: node.url,
+          searchWords: node.searchWords,
+          status: node.status,
+        },
+      })),
+    [storedNodes, projectId],
   );
 
   useEffect(() => {
     setNodes(convertedNodes);
   }, [convertedNodes]);
+
+  const selectedNode = storedNodes.find((node) => node.id === selectedNodeId && node.projectId === projectId && node.kind === "page");
+
+  useEffect(() => {
+    if (!selectedNode) return;
+    setPageNumber(selectedNode.pageNumber ?? "");
+    setTitle(selectedNode.title);
+    setUrl(selectedNode.url ?? "");
+    setSearchWordsText((selectedNode.searchWords ?? []).join(", "));
+    setStatus(selectedNode.status ?? "uninvestigated");
+  }, [selectedNode?.id, selectedNode?.updatedAt]);
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges(changes, current));
@@ -79,11 +162,29 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         position: node.position,
         title: node.data.title,
         description: node.data.description,
+        kind: node.data.kind,
+        pageNumber: node.data.pageNumber,
+        url: node.data.url,
+        searchWords: node.data.searchWords,
+        status: node.data.status,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
     });
     void saveNodePositions(records);
+  };
+
+  const handleSavePage = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedNode) return;
+    void updateNode({
+      ...selectedNode,
+      pageNumber: pageNumber.trim(),
+      title: title.trim() || "タイトル未設定",
+      url: url.trim(),
+      searchWords: searchWordsText.split(/[,，\\n]/).map((word) => word.trim()).filter(Boolean),
+      status,
+    });
   };
 
   if (isLoading) {
@@ -101,11 +202,36 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           </div>
         </div>
         <div className="canvas-toolbar-actions">
-          <button className="add-canvas-node" type="button" onClick={() => void addNode(projectId)}>＋ 仮カードを追加</button>
+          <button className="add-canvas-node" type="button" onClick={() => void addPageNode(projectId)}>＋ ページカードを追加</button>
+          <button className="add-temp-node" type="button" onClick={() => void addNode(projectId)}>＋ 仮カード</button>
         </div>
       </header>
 
       {error && <p className="error-message canvas-error" role="alert">{error}</p>}
+
+      {selectedNode && (
+        <form className="page-inspector" onSubmit={handleSavePage}>
+          <div className="page-inspector-heading">
+            <div>
+              <span className="eyebrow">PAGE CARD EDITOR</span>
+              <strong>ページ情報</strong>
+            </div>
+            <button type="button" className="inspector-close" onClick={() => setSelectedNodeId(null)} aria-label="編集パネルを閉じる">×</button>
+          </div>
+          <div className="page-inspector-fields">
+            <label>ページ番号<input value={pageNumber} onChange={(event) => setPageNumber(event.target.value)} placeholder="例：0" /></label>
+            <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
+            <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
+            <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
+            <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+              <option value="uninvestigated">未調査</option>
+              <option value="investigating">調査中</option>
+              <option value="completed">調査済み</option>
+            </select></label>
+            <button className="save-page-button" type="submit">変更を保存</button>
+          </div>
+        </form>
+      )}
 
       <section className="canvas-area" aria-label="調査キャンバス">
         <ReactFlow
@@ -113,6 +239,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           edges={[]}
           nodeTypes={nodeTypes}
           onNodesChange={handleNodesChange}
+          onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
+          onPaneClick={() => setSelectedNodeId(null)}
           onNodeDragStop={handleNodeDragStop}
           onMoveEnd={(_event, nextViewport) => void saveViewport(projectId, nextViewport)}
           defaultViewport={viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined}
@@ -126,7 +254,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           zoomOnScroll={true}
           zoomOnPinch={true}
           preventScrolling={true}
-          proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
           <Controls position="bottom-left" />
@@ -137,6 +264,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <span>ドラッグ：カード移動</span>
         <span>背景ドラッグ：キャンバス移動</span>
         <span>ホイール / ピンチ：ズーム</span>
+        <a href="https://reactflow.dev" target="_blank" rel="noreferrer">Canvas powered by React Flow</a>
       </footer>
     </main>
   );
