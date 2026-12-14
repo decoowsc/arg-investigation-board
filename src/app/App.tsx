@@ -76,7 +76,7 @@ function App() {
           {
             id: contactId, projectId: sampleId, position: { x: 209.29461427778847, y: 130.5656710055152 },
             title: "問い合わせ", description: "", kind: "page" as const, createdAt: now + 2, updatedAt: now + 2,
-            pageNumber: "3", url: "https://x.com/deco_otaku", searchWords: ["メール"], status: "uninvestigated" as const,
+            pageNumber: "5", url: "https://x.com/deco_otaku", searchWords: ["メール"], status: "uninvestigated" as const,
             width: 328, height: 139, memo: "", cardColor: "yellow" as const,
           },
         ];
@@ -212,12 +212,6 @@ function App() {
 
       <footer className="app-footer dashboard-footer">
         <span>ARG INVESTIGATION BOARD</span><span>LOCAL-FIRST · PRIVATE BY DESIGN</span>
-        <nav className="feedback-links" aria-label="お問い合わせ・フィードバック">
-          <strong>不具合報告・ご要望</strong>
-          <a href="https://x.com/deco_otaku" target="_blank" rel="noreferrer">X</a>
-          <a href="https://discord.gg/D4YZn4ARP" target="_blank" rel="noreferrer">Discord</a>
-          <a href="mailto:hello.from.deco@gmail.com">メール</a>
-        </nav>
 
       </footer>
     </main>
