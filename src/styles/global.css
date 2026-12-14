@@ -863,3 +863,10 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .canvas-toolbar-actions { gap: 5px; }
   .theme-toggle-button { padding: 8px 9px; font-size: 9px; }
 }
+
+.canvas-toolbar { min-width: 0; }
+.canvas-toolbar-left { min-width: 0; }
+.canvas-toolbar-actions { min-width: 0; }
+@media (min-width: 761px) {
+  .canvas-workspace-body .canvas-area { min-width: 0; }
+}
