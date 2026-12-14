@@ -1196,3 +1196,22 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .react-flow__controls { margin: 8px; }
   .react-flow__minimap { display: none; }
 }
+
+.mobile-image-order-controls { display: none; }
+@media (max-width: 760px) {
+  .mobile-image-order-controls { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
+  .mobile-image-order-controls button {
+    min-width: 28px;
+    min-height: 27px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #f4f7fb;
+    color: #42536a;
+    font-size: 13px;
+    touch-action: manipulation;
+  }
+  .mobile-image-order-controls button:disabled { opacity: .35; }
+  .theme-dark .mobile-image-order-controls button {
+    border-color: #4a596d; background: #2c3746; color: #e0e8f3;
+  }
+}
