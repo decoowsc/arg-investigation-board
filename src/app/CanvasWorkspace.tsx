@@ -733,7 +733,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
         <div className="canvas-toolbar-actions">
           <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
-                {storageInfo && <div className="storage-usage-indicator" title="このプロジェクトのおおよその保存容量">
+          {storageInfo && <div className="storage-usage-indicator" title="このプロジェクトのおおよその保存容量">
         このプロジェクト：{formatBytes(storageInfo.projectBytes)}
         {storageInfo.usage !== undefined && storageInfo.quota ? <>
           {" "}／ ブラウザ全体：{formatBytes(storageInfo.usage)} / {formatBytes(storageInfo.quota)}
@@ -748,7 +748,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
       </header>
 
-      {error && <p className="error-message canvas-error" role="alert">{error}</p>}      {selectedNodeIds.length >= 2 && (
+      {error && <p className="error-message canvas-error" role="alert">{error}</p>}
+      {selectedNodeIds.length >= 2 && (
         <div className="selection-toolbar" role="toolbar" aria-label="複数カード操作">
           <strong>{selectedNodeIds.length} 件選択中</strong>
           <button type="button" onClick={() => void handleDeleteMultiple()}>一括削除</button>
