@@ -9,6 +9,7 @@ class InvestigationDatabase extends Dexie {
   canvasViewports!: Table<CanvasViewportRecord, string>;
   canvasImages!: Table<CanvasImageRecord, string>;
   canvasEdges!: Table<CanvasEdgeRecord, string>;
+  projectBackups!: Table<{ projectId: string; createdAt: number; nodes: CanvasNodeRecord[]; images: CanvasImageRecord[]; edges: CanvasEdgeRecord[]; viewport?: CanvasViewportRecord }, string>;
 
   constructor() {
     super("arg-investigation-board");
@@ -36,6 +37,15 @@ class InvestigationDatabase extends Dexie {
       canvasViewports: "projectId, updatedAt",
       canvasImages: "id, projectId, nodeId, order",
       canvasEdges: "id, projectId, source, target",
+    });
+    this.version(5).stores({
+      projects: "id, name, updatedAt",
+      appSettings: "key",
+      canvasNodes: "id, projectId, updatedAt",
+      canvasViewports: "projectId, updatedAt",
+      canvasImages: "id, projectId, nodeId, order",
+      canvasEdges: "id, projectId, source, target",
+      projectBackups: "projectId, createdAt",
     });
   }
 }
