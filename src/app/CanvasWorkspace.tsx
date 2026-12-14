@@ -322,6 +322,22 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setPreviewImage(null);
   };
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" || !selectedNode) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        target.isContentEditable ||
+        target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")
+      )) return;
+      event.preventDefault();
+      void handleDeleteSelectedNode();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedNode?.id, projectId, deleteNode]);
+
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
   };
