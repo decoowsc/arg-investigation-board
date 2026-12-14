@@ -182,7 +182,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       pageNumber: pageNumber.trim(),
       title: title.trim() || "タイトル未設定",
       url: url.trim(),
-      searchWords: searchWordsText.split(/[,，\\n]/).map((word) => word.trim()).filter(Boolean),
+      searchWords: searchWordsText.split(/[,，\n]/).map((word) => word.trim()).filter(Boolean),
       status,
     });
   };
