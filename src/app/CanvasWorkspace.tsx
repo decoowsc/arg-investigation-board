@@ -142,7 +142,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     isLoading,
     error,
     loadCanvas,
-    addNode,
     addPageNode,
     updateNode,
     saveNodePositions,
@@ -229,11 +228,37 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     }, 0);
   };
 
+  const addImageFiles = (files: File[]) => {
+    if (!selectedNode || files.length === 0) return;
+    void addNodeImages(projectId, selectedNode.id, files.filter((file) => file.type.startsWith("image/")));
+  };
+
   const handleImageFiles = (event: ChangeEvent<HTMLInputElement>) => {
-    if (!selectedNode || !event.target.files) return;
-    void addNodeImages(projectId, selectedNode.id, Array.from(event.target.files));
+    if (!event.target.files) return;
+    addImageFiles(Array.from(event.target.files));
     event.target.value = "";
   };
+
+  const handleImageDrop = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    if (!selectedNode) return;
+    addImageFiles(Array.from(event.dataTransfer.files));
+  };
+
+  useEffect(() => {
+    if (!selectedNode) return;
+    const handlePaste = (event: ClipboardEvent) => {
+      const imageFiles = Array.from(event.clipboardData?.items ?? [])
+        .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+        .map((item) => item.getAsFile())
+        .filter((file): file is File => file !== null);
+      if (imageFiles.length === 0) return;
+      event.preventDefault();
+      addImageFiles(imageFiles);
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [selectedNode?.id, projectId]);
 
   useEffect(() => {
     if (!previewImage) {
@@ -300,7 +325,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </div>
         <div className="canvas-toolbar-actions">
           <button className="add-canvas-node" type="button" onClick={() => void addPageNode(projectId)}>＋ ページカードを追加</button>
-          <button className="add-temp-node" type="button" onClick={() => void addNode(projectId)}>＋ 仮カード</button>
         </div>
       </header>
 
@@ -357,7 +381,12 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 </div>
                 <textarea id="page-memo-textarea" ref={memoTextareaRef} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="調査で分かったこと、気になる点、次に確認することなど…" rows={9} />
               </div>
-              <section className="page-images-section" aria-label="ページ画像">
+              <section
+                className="page-images-section"
+                aria-label="ページ画像"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={handleImageDrop}
+              >
                 <div className="page-images-heading">
                   <strong>画像資料</strong>
                   <span>{images.filter((image) => image.nodeId === selectedNode.id).length} 枚</span>
@@ -373,7 +402,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                     </div>
                   )}
                 </div>
-                <p className="page-images-hint">画像はこのブラウザ内に保存されます。</p>
+                <p className="page-images-hint">画像をここへドラッグ＆ドロップ、またはコピーした画像を Ctrl+V で貼り付けできます。画像はこのブラウザ内に保存されます。</p>
               </section>
               <div className="memo-save-status" aria-live="polite">{memoSaveState === "saving" ? "メモを保存中…" : "✓ メモは自動保存されます"}</div>
               <label>調査状態<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
