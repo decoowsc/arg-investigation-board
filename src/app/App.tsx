@@ -207,12 +207,18 @@ function App() {
             })}
           </div>
         )}
-        <div className="dashboard-privacy"><span aria-hidden="true">▣</span> データはこのブラウザ内に保存されます。外部サーバーには送信されません。</div>
+        <div className="dashboard-privacy">データはこのブラウザ内に保存されます。外部サーバーには送信されません。</div>
       </section>
 
       <footer className="app-footer dashboard-footer">
-        <span>ARG INVESTIGATION BOARD</span><span>LOCAL-FIRST · PRIVATE BY DESIGN</span>
-
+        <span>ARG INVESTIGATION BOARD</span>
+        <nav className="feedback-links" aria-label="お問い合わせ">
+          <strong>CONTACT</strong>
+          <a href="https://x.com/deco_otaku" target="_blank" rel="noreferrer">X</a>
+          <a href="https://discord.gg/D4YZn4ARP" target="_blank" rel="noreferrer">Discord</a>
+          <a href="mailto:hello.from.deco@gmail.com">Email</a>
+        </nav>
+        <span>LOCAL-FIRST · PRIVATE BY DESIGN</span>
       </footer>
     </main>
   );
