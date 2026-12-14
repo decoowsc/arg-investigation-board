@@ -40,6 +40,12 @@ interface CardData extends Record<string, unknown> {
 type BoardNode = Node<CardData, "board" | "page">;
 type BoardEdge = Edge & CanvasEdgeRecord;
 
+const formatBytes = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
 const statusLabels = {
   uninvestigated: "未調査",
   investigating: "調査中",
@@ -178,6 +184,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     saveViewport,
     undo,
     checkpoint,
+    restoreProjectBackup,
   } = useCanvasStore();
   const [nodes, setNodes] = useState<BoardNode[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -195,12 +202,49 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
   const [darkMode, setDarkMode] = useState(false);
   const [pageListOpen, setPageListOpen] = useState(true);
+  const [pageSearch, setPageSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "uninvestigated" | "investigating" | "completed">("all");
+  const [backupAvailable, setBackupAvailable] = useState(false);
+  const [storageInfo, setStorageInfo] = useState<{ projectBytes: number; usage?: number; quota?: number } | null>(null);
   const [cardColor, setCardColor] = useState<NonNullable<CanvasNodeRecord["cardColor"]>>("default");
   const flowInstanceRef = useRef<ReactFlowInstance<BoardNode, BoardEdge> | null>(null);
 
   useEffect(() => {
     void loadCanvas(projectId);
   }, [projectId, loadCanvas]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshStorageInfo = async () => {
+      const [projectNodes, projectImages, projectEdges, projectViewport, estimate] = await Promise.all([
+        db.canvasNodes.where("projectId").equals(projectId).toArray(),
+        db.canvasImages.where("projectId").equals(projectId).toArray(),
+        db.canvasEdges.where("projectId").equals(projectId).toArray(),
+        db.canvasViewports.get(projectId),
+        navigator.storage?.estimate ? navigator.storage.estimate() : Promise.resolve(undefined),
+      ]);
+      const nodeBytes = new Blob([JSON.stringify(projectNodes)]).size;
+      const imageBytes = projectImages.reduce((total, image) => total + image.blob.size, 0);
+      const otherBytes = new Blob([JSON.stringify(projectEdges), JSON.stringify(projectViewport ?? null)]).size;
+      if (!cancelled) setStorageInfo({
+        projectBytes: nodeBytes + imageBytes + otherBytes,
+        usage: estimate?.usage,
+        quota: estimate?.quota,
+      });
+    };
+    void refreshStorageInfo();
+    const onStorageChange = () => void refreshStorageInfo();
+    window.addEventListener("focus", onStorageChange);
+    return () => { cancelled = true; window.removeEventListener("focus", onStorageChange); };
+  }, [projectId, storedNodes.length, images.length, edges.length]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void db.projectBackups.get(projectId).then((backup) => {
+      if (!cancelled) setBackupAvailable(!!backup);
+    });
+    return () => { cancelled = true; };
+  }, [projectId, storedNodes.length, images.length, edges.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -504,6 +548,18 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     }
   };
 
+  const handleRestoreBackup = async () => {
+    if (!backupAvailable) return;
+    if (!window.confirm("直前の操作前に自動保存されたバックアップへ復元します。現在の状態は置き換わります。続けますか？")) return;
+    const restored = await restoreProjectBackup(projectId);
+    if (restored) {
+      setSelectedNodeId(null);
+      setPreviewImage(null);
+      setBackupAvailable(false);
+      window.alert("自動バックアップを復元しました。");
+    }
+  };
+
   const handleUndo = async () => {
     const restored = await undo(projectId);
     if (restored) {
@@ -576,6 +632,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <div className="canvas-toolbar-actions">
           <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleUndo()} title="Ctrl+Z">↶ 元に戻す</button>
+          <button className="theme-toggle-button" type="button" disabled={!backupAvailable} onClick={() => void handleRestoreBackup()}>自動復元</button>
           <button className="theme-toggle-button" type="button" onClick={() => void handleExportProject()}>JSON書き出し</button>
           <button className="theme-toggle-button" type="button" onClick={() => importInputRef.current?.click()}>JSON読み込み</button>
           <input ref={importInputRef} className="sr-only" type="file" accept="application/json,.json" onChange={handleImportProject} />
@@ -584,6 +641,13 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       </header>
 
       {error && <p className="error-message canvas-error" role="alert">{error}</p>}
+      {storageInfo && <div className="storage-usage-indicator" title="このプロジェクトのおおよその保存容量">
+        このプロジェクト：{formatBytes(storageInfo.projectBytes)}
+        {storageInfo.usage !== undefined && storageInfo.quota ? <>
+          {" "}／ ブラウザ全体：{formatBytes(storageInfo.usage)} / {formatBytes(storageInfo.quota)}
+          {storageInfo.usage / storageInfo.quota >= 0.8 && <strong className="storage-warning"> 保存容量が残り少なくなっています</strong>}
+        </> : null}
+      </div>}
 
       <div className="canvas-workspace-body">
         <aside className={`page-index-sidebar${pageListOpen ? " is-open" : " is-closed"}`}>
@@ -596,9 +660,38 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               <strong>ページ一覧</strong>
               <span>{storedNodes.filter((node) => node.projectId === projectId && node.kind === "page").length} 件</span>
             </div>
+            <div className="page-index-tools">
+              <input aria-label="ページ検索" value={pageSearch} onChange={(event) => setPageSearch(event.target.value)} placeholder="番号・タイトル・メモ・検索語…" />
+              <select aria-label="調査状態で絞り込み" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
+                <option value="all">すべての状態</option>
+                <option value="uninvestigated">未調査</option>
+                <option value="investigating">調査中</option>
+                <option value="completed">調査済み</option>
+              </select>
+            </div>
+            <div className="page-index-missing">
+              {(() => {
+                const pageNodes = storedNodes.filter((node) => node.projectId === projectId && node.kind === "page");
+                const used = new Set(pageNodes.map((node) => node.pageNumber?.trim() ?? "").filter((value) => /^\\d+$/.test(value)).map(Number));
+                const max = Math.max(-1, ...used);
+                const missing = Array.from({ length: Math.min(max + 1, 100) }, (_, index) => index).filter((number) => !used.has(number));
+                return missing.length > 0 ? <>
+                  <span>未登録：</span>
+                  {missing.slice(0, 12).map((number) => <button type="button" key={number} onClick={() => void addPageNode(projectId, String(number))}>{number}</button>)}
+                  {missing.length > 12 && <small>ほか {missing.length - 12} 件</small>}
+                </> : <span>欠番なし</span>;
+              })()}
+            </div>
             <div className="page-index-items">
               {[...storedNodes]
-                .filter((node) => node.projectId === projectId && node.kind === "page")
+                .filter((node) => {
+                  if (node.projectId !== projectId || node.kind !== "page") return false;
+                  if (statusFilter !== "all" && (node.status ?? "uninvestigated") !== statusFilter) return false;
+                  const query = pageSearch.trim().toLocaleLowerCase();
+                  if (!query) return true;
+                  return [node.pageNumber, node.title, node.memo, node.url, ...(node.searchWords ?? [])]
+                    .some((value) => (value ?? "").toLocaleLowerCase().includes(query));
+                })
                 .sort((a, b) => {
                   const an = Number(a.pageNumber); const bn = Number(b.pageNumber);
                   if (Number.isFinite(an) && Number.isFinite(bn) && an !== bn) return an - bn;
