@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { db } from "../db/database";
-import type { CanvasImageRecord, CanvasNodeRecord, CanvasViewportRecord } from "../types/canvas";
+import type { CanvasEdgeRecord, CanvasImageRecord, CanvasNodeRecord, CanvasViewportRecord } from "../types/canvas";
 
 interface CanvasState {
   nodes: CanvasNodeRecord[];
   images: CanvasImageRecord[];
+  edges: CanvasEdgeRecord[];
   viewport: CanvasViewportRecord | null;
   isLoading: boolean;
   error: string | null;
@@ -12,6 +13,8 @@ interface CanvasState {
   addNode: (projectId: string) => Promise<void>;
   addPageNode: (projectId: string) => Promise<void>;
   updateNode: (node: CanvasNodeRecord) => Promise<void>;
+  deleteNode: (projectId: string, nodeId: string) => Promise<void>;
+  saveEdges: (projectId: string, edges: CanvasEdgeRecord[]) => Promise<void>;
   loadNodeImages: (projectId: string, nodeId: string) => Promise<void>;
   addNodeImages: (projectId: string, nodeId: string, files: File[]) => Promise<void>;
   deleteNodeImage: (imageId: string) => Promise<void>;
@@ -37,14 +40,15 @@ const createNode = (projectId: string, position: { x: number; y: number }, title
 export const useCanvasStore = create<CanvasState>((set, get) => ({
   nodes: [],
   images: [],
+  edges: [],
   viewport: null,
   isLoading: false,
   error: null,
 
   loadCanvas: async (projectId) => {
-    set({ isLoading: true, error: null, nodes: [], images: [], viewport: null });
+    set({ isLoading: true, error: null, nodes: [], images: [], edges: [], viewport: null });
     try {
-      const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, db.canvasImages, async () => {
+      const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, db.canvasImages, db.canvasEdges, async () => {
         let nodes = await db.canvasNodes.where("projectId").equals(projectId).toArray();
         const welcomeNodes = nodes
           .filter((node) => node.title === "キャンバスへようこそ")
@@ -66,7 +70,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         }
         const viewport = await db.canvasViewports.get(projectId);
         const images = await db.canvasImages.where("projectId").equals(projectId).sortBy("order");
-        return { nodes, images, viewport: viewport ?? null };
+        const edges = await db.canvasEdges.where("projectId").equals(projectId).toArray();
+        return { nodes, images, edges, viewport: viewport ?? null };
       });
       set({ ...result, isLoading: false });
     } catch {
@@ -186,6 +191,40 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       }));
     } catch {
       set({ error: "ページ情報を保存できませんでした。" });
+    }
+  },
+
+  deleteNode: async (projectId, nodeId) => {
+    try {
+      await db.transaction("rw", db.canvasNodes, db.canvasImages, db.canvasEdges, async () => {
+        await db.canvasNodes.delete(nodeId);
+        await db.canvasImages.where("nodeId").equals(nodeId).delete();
+        await db.canvasEdges.where("projectId").equals(projectId).filter((edge) => edge.source === nodeId || edge.target === nodeId).delete();
+      });
+      set((state) => ({
+        nodes: state.nodes.filter((node) => node.id !== nodeId),
+        images: state.images.filter((image) => image.nodeId !== nodeId),
+        edges: state.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+        error: null,
+      }));
+    } catch {
+      set({ error: "カードを削除できませんでした。" });
+    }
+  },
+
+  saveEdges: async (projectId, edges) => {
+    try {
+      const projectEdges = edges.map((edge) => ({ ...edge, projectId }));
+      await db.transaction("rw", db.canvasEdges, async () => {
+        await db.canvasEdges.where("projectId").equals(projectId).delete();
+        if (projectEdges.length) await db.canvasEdges.bulkPut(projectEdges);
+      });
+      set((state) => ({
+        edges: [...state.edges.filter((edge) => edge.projectId !== projectId), ...projectEdges],
+        error: null,
+      }));
+    } catch {
+      set({ error: "接続線を保存できませんでした。" });
     }
   },
 
