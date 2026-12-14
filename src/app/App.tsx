@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { db } from "../db/database";
 import { useProjectStore } from "../stores/projectStore";
 import CanvasWorkspace from "./CanvasWorkspace";
 
@@ -28,7 +29,7 @@ function App() {
     let cancelled = false;
     void (async () => {
       try {
-        const savedRoute = await (await import("../db/database")).db.appSettings.get("activeCanvasProjectId");
+        const savedRoute = await db.appSettings.get("activeCanvasProjectId");
         if (!cancelled && savedRoute?.value === activeProjectId) setShowCanvas(true);
       } finally {
         if (!cancelled) setCanvasRouteLoaded(true);
@@ -56,7 +57,7 @@ function App() {
     );
     if (confirmed) {
       await deleteProject(id);
-      if (id === activeProjectId) await (await import("../db/database")).db.appSettings.delete("activeCanvasProjectId");
+      if (id === activeProjectId) await db.appSettings.delete("activeCanvasProjectId");
       setShowCanvas(false);
     }
   };
@@ -67,7 +68,7 @@ function App() {
         projectId={activeProject.id}
         projectName={activeProject.name}
         onBack={() => {
-          void import("../db/database").then(({ db }) => db.appSettings.delete("activeCanvasProjectId"));
+          void db.appSettings.delete("activeCanvasProjectId");
           setShowCanvas(false);
         }}
       />
@@ -157,7 +158,7 @@ function App() {
               <p>このプロジェクト専用の調査キャンバスを開けます。</p>
             </div>
             <button className="open-canvas-button" type="button" onClick={() => {
-                void import("../db/database").then(({ db }) => db.appSettings.put({ key: "activeCanvasProjectId", value: activeProject.id }));
+                void db.appSettings.put({ key: "activeCanvasProjectId", value: activeProject.id });
                 setShowCanvas(true);
               }}>
               キャンバスを開く →
