@@ -57,7 +57,7 @@ const statusLabels = {
 } as const;
 
 function renderMemoPreview(value: string): ReactNode {
-  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|\[\[color:#[0-9a-fA-F]{6}\]\][\s\S]*?\[\[\/color\]\])/g;
+  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\[\[color:#[0-9a-fA-F]{6}\]\][\s\S]*?\[\[\/color\]\])/g;
   return value.split(pattern).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
@@ -66,7 +66,6 @@ function renderMemoPreview(value: string): ReactNode {
       const color = part.slice(8, markerEnd);
       return <span key={index} style={{ color }}>{part.slice(markerEnd + 2, -9)}</span>;
     }
-    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
     return <span key={index}>{part}</span>;
   });
 }
