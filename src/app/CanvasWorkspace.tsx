@@ -14,7 +14,7 @@ import "@xyflow/react/dist/style.css";
 import { useCanvasStore } from "../stores/canvasStore";
 import type { CanvasNodeRecord } from "../types/canvas";
 
-interface CardData {
+interface CardData extends Record<string, unknown> {
   title: string;
   description: string;
   kind?: "page" | "temporary";
@@ -71,7 +71,7 @@ function PageCard({ data }: NodeProps<BoardNode>) {
         <span className="page-card-no-url">URL未登録</span>
       )}
       {data.searchWords && data.searchWords.length > 0 && (
-        <div className="page-card-tags">
+        <div className="page-card-tags nodrag nopan" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
           {data.searchWords.slice(0, 5).map((word, index) => <span key={`${word}-${index}`}>{word}</span>)}
           {data.searchWords.length > 5 && <small>+{data.searchWords.length - 5}</small>}
         </div>
@@ -150,7 +150,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   }, [selectedNode?.id, selectedNode?.updatedAt]);
 
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
-    setNodes((current) => applyNodeChanges(changes, current));
+    setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
   };
 
   const handleNodeDragStop = (_event: MouseEvent | TouchEvent, _node: BoardNode, flowNodes: BoardNode[]) => {
@@ -209,8 +209,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
       {error && <p className="error-message canvas-error" role="alert">{error}</p>}
 
-      {selectedNode && (
-        <form className="page-inspector" onSubmit={handleSavePage}>
+      <div className="canvas-workspace-body">
+      <section className="canvas-area" aria-label="調査キャンバス">
+        <ReactFlow<BoardNode>
           <div className="page-inspector-heading">
             <div>
               <span className="eyebrow">PAGE CARD EDITOR</span>
@@ -233,8 +234,6 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         </form>
       )}
 
-      <section className="canvas-area" aria-label="調査キャンバス">
-        <ReactFlow
           nodes={nodes}
           edges={[]}
           nodeTypes={nodeTypes}
@@ -260,6 +259,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           <MiniMap position="bottom-right" pannable zoomable />
         </ReactFlow>
       </section>
+      </div>
       <footer className="canvas-footer">
         <span>ドラッグ：カード移動</span>
         <span>背景ドラッグ：キャンバス移動</span>
