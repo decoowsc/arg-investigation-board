@@ -60,7 +60,7 @@ function StoredImageThumbnail({ image, onClick }: { image: CanvasImageRecord; on
     return () => URL.revokeObjectURL(url);
   }, [image]);
   return <button type="button" className="page-image-thumb" onClick={onClick} title={image.name}>
-    {src && <img src={src} alt={image.name} />}
+    {src && <img src={src} alt={image.name} draggable={false} />}
   </button>;
 }
 
@@ -515,6 +515,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <span>ドラッグ：カード移動</span>
         <span>背景ドラッグ：キャンバス移動</span>
         <span>ホイール / ピンチ：ズーム</span>
+        <span>カード右の丸から別カード左の丸へドラッグ：接続</span>
         <a href="https://reactflow.dev" target="_blank" rel="noreferrer">Canvas powered by React Flow</a>
       </footer>
     </main>
