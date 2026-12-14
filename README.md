@@ -53,7 +53,7 @@ React Flow（@xyflow/react）はMIT Licenseで提供されています。著作�
 
 - X: [@deco_otaku](https://x.com/deco_otaku)
 - Discord: https://discord.gg/D4YZn4ARP
-- Email: hello.from.deco@gmail.com
+- Mail: hello.from.deco@gmail.com
 
 ## その他
 
