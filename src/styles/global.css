@@ -1637,3 +1637,12 @@ body:has(.canvas-shell) {
   background: color-mix(in srgb, var(--group-color) 68%, #263244);
   color: #f4f7fb;
 }
+
+/* The React Flow group node wrapper must stay transparent; the inner element is the only frame. */
+.react-flow__node-group {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
