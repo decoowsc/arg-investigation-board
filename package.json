@@ -12,7 +12,8 @@
     "dexie": "^4.2.1",
     "react": "latest",
     "react-dom": "latest",
-    "zustand": "^5.0.8"
+    "zustand": "^5.0.8",
+    "@xyflow/react": "^12.9.3"
   },
   "devDependencies": {
     "@types/react": "latest",
