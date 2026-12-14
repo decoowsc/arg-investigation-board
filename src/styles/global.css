@@ -565,7 +565,7 @@ button { cursor: pointer; }
   .page-inspector {
     width: 100%;
     min-width: 0;
-    max-height: 42vh;
+    max-height: 42dvh;
   }
 }
 
