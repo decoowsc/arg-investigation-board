@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import {
   applyNodeChanges,
   Background,
@@ -70,7 +70,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setNodes((current) => applyNodeChanges(changes, current));
   };
 
-  const handleNodeDragStop = (_event: React.MouseEvent, _node: BoardNode) => {
+  const handleNodeDragStop = (_event: ReactMouseEvent | TouchEvent, _node: BoardNode) => {
     const records: CanvasNodeRecord[] = nodes.map((node) => {
       const stored = storedNodes.find((item) => item.id === node.id);
       return stored ? { ...stored, position: node.position } : {
