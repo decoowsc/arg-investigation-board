@@ -16,11 +16,26 @@ function App() {
   } = useProjectStore();
   const [newProjectName, setNewProjectName] = useState("");
   const [showCanvas, setShowCanvas] = useState(false);
+  const [canvasRouteLoaded, setCanvasRouteLoaded] = useState(false);
   const activeProject = projects.find((project) => project.id === activeProjectId);
 
   useEffect(() => {
     void loadProjects();
   }, [loadProjects]);
+
+  useEffect(() => {
+    if (isLoading || canvasRouteLoaded || !activeProjectId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const savedRoute = await (await import("../db/database")).db.appSettings.get("activeCanvasProjectId");
+        if (!cancelled && savedRoute?.value === activeProjectId) setShowCanvas(true);
+      } finally {
+        if (!cancelled) setCanvasRouteLoaded(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isLoading, activeProjectId, canvasRouteLoaded]);
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -41,6 +56,7 @@ function App() {
     );
     if (confirmed) {
       await deleteProject(id);
+      if (id === activeProjectId) await (await import("../db/database")).db.appSettings.delete("activeCanvasProjectId");
       setShowCanvas(false);
     }
   };
@@ -50,7 +66,10 @@ function App() {
       <CanvasWorkspace
         projectId={activeProject.id}
         projectName={activeProject.name}
-        onBack={() => setShowCanvas(false)}
+        onBack={() => {
+          void import("../db/database").then(({ db }) => db.appSettings.delete("activeCanvasProjectId"));
+          setShowCanvas(false);
+        }}
       />
     );
   }
@@ -137,7 +156,10 @@ function App() {
               <h3>{activeProject.name}</h3>
               <p>このプロジェクト専用の調査キャンバスを開けます。</p>
             </div>
-            <button className="open-canvas-button" type="button" onClick={() => setShowCanvas(true)}>
+            <button className="open-canvas-button" type="button" onClick={() => {
+                void import("../db/database").then(({ db }) => db.appSettings.put({ key: "activeCanvasProjectId", value: activeProject.id }));
+                setShowCanvas(true);
+              }}>
               キャンバスを開く →
             </button>
           </section>
