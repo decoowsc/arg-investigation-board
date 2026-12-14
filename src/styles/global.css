@@ -1369,3 +1369,58 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .canvas-area .react-flow { height: 100%; min-height: 0; }
   .canvas-workspace-body .canvas-area { overflow: hidden; }
 }
+
+
+/* Mobile editor: keep status and delete controls persistently visible. */
+@media (max-width: 760px) {
+  .page-inspector {
+    display: flex;
+    flex-direction: column;
+    height: min(56dvh, 500px);
+    max-height: calc(100% - 16px);
+    min-height: 0;
+    overflow: hidden;
+    padding: 12px;
+  }
+  .page-inspector-heading {
+    flex: 0 0 auto;
+    margin-bottom: 10px;
+  }
+  .page-inspector-fields {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 0 2px 8px 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page-inspector-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 8px;
+    margin: 8px -2px 0;
+    padding: 10px 2px 2px;
+    border-top: 1px solid #e2e7ee;
+    background: #fff;
+  }
+  .page-inspector-actions .memo-save-status { margin: 0; }
+  .page-inspector-actions label { gap: 4px; }
+  .page-inspector-actions label select { min-height: 38px; }
+  .page-inspector-actions .delete-page-button {
+    flex: 0 0 auto;
+    min-height: 42px;
+    margin: 0;
+  }
+  .theme-dark .page-inspector-actions {
+    border-color: #394657;
+    background: #252e3a;
+  }
+}
