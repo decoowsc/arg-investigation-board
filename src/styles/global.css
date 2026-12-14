@@ -1072,3 +1072,127 @@ html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   .page-index-sidebar.is-closed { width: 42px; }
   .page-index-tab { flex-basis: 42px; width: 42px; }
 }
+
+
+/* Search, missing-page shortcuts, backup and storage status */
+.page-index-tools {
+  display: grid;
+  gap: 5px;
+  padding: 6px 5px;
+  border-bottom: 1px solid #edf0f4;
+}
+.page-index-tools input, .page-index-tools select {
+  width: 100%;
+  min-width: 0;
+  min-height: 29px;
+  padding: 5px 7px;
+  border: 1px solid #dce2ea;
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  font-size: 10px;
+}
+.page-index-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 7px;
+  border-bottom: 1px solid #edf0f4;
+  color: #778292;
+  font-size: 9px;
+}
+.page-index-missing button {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 2px 5px;
+  border: 1px solid #d6dfeb;
+  border-radius: 5px;
+  background: #edf3fb;
+  color: #34516f;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.page-index-missing button:hover { background: #dce9f8; }
+.page-index-missing small { color: #8b95a3; }
+.theme-dark .page-index-tools { border-color: #394454; }
+.theme-dark .page-index-tools input, .theme-dark .page-index-tools select {
+  border-color: #465365; background: #252f3d; color: #edf2f8;
+}
+.theme-dark .page-index-missing { border-color: #394454; color: #b4bfce; }
+.theme-dark .page-index-missing button { border-color: #50627a; background: #334256; color: #e0eaf7; }
+.storage-usage-indicator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 18px 5px;
+  color: #7b8797;
+  font-size: 10px;
+}
+.storage-warning { color: #bd6b25; font-weight: 700; }
+.theme-dark .storage-usage-indicator { color: #aeb9c8; }
+.theme-dark .storage-warning { color: #ffc17d; }
+.canvas-toolbar-actions button:disabled { opacity: .42; cursor: not-allowed; }
+
+/* Mobile workspace: keep canvas usable while panels become compact overlays. */
+@media (max-width: 760px) {
+  .canvas-shell { min-height: 100dvh; height: auto; overflow: hidden; }
+  .canvas-toolbar {
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px;
+  }
+  .canvas-toolbar-left { width: 100%; }
+  .canvas-toolbar-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  .canvas-toolbar-actions button { min-height: 34px; }
+  .storage-usage-indicator { padding: 4px 10px 7px; font-size: 9px; }
+  .canvas-workspace-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: min(72dvh, 720px);
+    overflow: hidden;
+  }
+  .canvas-area { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 280px; }
+  .page-index-sidebar {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 8px;
+    height: auto;
+    max-height: calc(100% - 16px);
+  }
+  .page-index-sidebar.is-open { width: min(230px, calc(100vw - 55px)); }
+  .page-index-sidebar.is-closed { width: 42px; }
+  .page-index-tab { flex-basis: 42px; width: 42px; }
+  .page-inspector {
+    position: absolute;
+    z-index: 8;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    max-height: min(58dvh, 520px);
+    min-height: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgb(0 0 0 / 24%);
+  }
+  .page-inspector-fields { max-height: calc(min(58dvh, 520px) - 58px); overflow-y: auto; overscroll-behavior: contain; }
+  .page-inspector-heading { position: sticky; top: 0; z-index: 2; }
+  .page-images-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .canvas-footer { flex-wrap: wrap; gap: 5px 10px; padding: 7px 10px; font-size: 9px; }
+  .react-flow__controls { margin: 8px; }
+  .react-flow__minimap { display: none; }
+}
