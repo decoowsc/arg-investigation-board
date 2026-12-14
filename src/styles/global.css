@@ -602,3 +602,40 @@ button { cursor: pointer; }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+
+
+/* Phase 4: inline memo formatting */
+.memo-format-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 6px;
+}
+.memo-format-toolbar button {
+  display: grid;
+  width: 27px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid #e1e5eb;
+  border-radius: 6px;
+  background: #f8f9fb;
+  color: #566173;
+  font-size: 12px;
+}
+.memo-format-toolbar button:hover {
+  border-color: #aab4c2;
+  background: #eef1f5;
+}
+.memo-format-toolbar span {
+  color: #929aa7;
+  font-size: 9px;
+  font-weight: 400;
+}
+.page-inspector-fields .page-inspector-memo > label {
+  display: block;
+  margin-bottom: 6px;
+}
+.page-card-memo-preview strong { color: #515d70; font-weight: 700; }
+.page-card-memo-preview em { font-style: italic; }
+.page-card-memo-preview s { color: #929aa7; }
