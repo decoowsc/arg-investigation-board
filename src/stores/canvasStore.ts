@@ -1,9 +1,10 @@
 import { create } from "zustand";
 import { db } from "../db/database";
-import type { CanvasNodeRecord, CanvasViewportRecord } from "../types/canvas";
+import type { CanvasImageRecord, CanvasNodeRecord, CanvasViewportRecord } from "../types/canvas";
 
 interface CanvasState {
   nodes: CanvasNodeRecord[];
+  images: CanvasImageRecord[];
   viewport: CanvasViewportRecord | null;
   isLoading: boolean;
   error: string | null;
@@ -11,6 +12,9 @@ interface CanvasState {
   addNode: (projectId: string) => Promise<void>;
   addPageNode: (projectId: string) => Promise<void>;
   updateNode: (node: CanvasNodeRecord) => Promise<void>;
+  loadNodeImages: (projectId: string, nodeId: string) => Promise<void>;
+  addNodeImages: (projectId: string, nodeId: string, files: File[]) => Promise<void>;
+  deleteNodeImage: (imageId: string) => Promise<void>;
   saveNodePositions: (nodes: CanvasNodeRecord[]) => Promise<void>;
   saveViewport: (projectId: string, viewport: { x: number; y: number; zoom: number }) => Promise<void>;
 }
@@ -31,12 +35,13 @@ const createNode = (projectId: string, position: { x: number; y: number }, title
 
 export const useCanvasStore = create<CanvasState>((set, get) => ({
   nodes: [],
+  images: [],
   viewport: null,
   isLoading: false,
   error: null,
 
   loadCanvas: async (projectId) => {
-    set({ isLoading: true, error: null, nodes: [], viewport: null });
+    set({ isLoading: true, error: null, nodes: [], images: [], viewport: null });
     try {
       const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, async () => {
         let nodes = await db.canvasNodes.where("projectId").equals(projectId).toArray();
@@ -104,6 +109,51 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       set((state) => ({ nodes: [...state.nodes.filter((item) => item.projectId === projectId), node], error: null }));
     } catch {
       set({ error: "ページカードを追加できませんでした。" });
+    }
+  },
+
+  loadNodeImages: async (projectId, nodeId) => {
+    try {
+      const images = await db.canvasImages.where("nodeId").equals(nodeId).sortBy("order");
+      set((state) => state.nodes.some((node) => node.id === nodeId && node.projectId === projectId)
+        ? { images, error: null }
+        : state);
+    } catch {
+      set({ error: "画像を読み込めませんでした。" });
+    }
+  },
+
+  addNodeImages: async (projectId, nodeId, files) => {
+    try {
+      const existing = await db.canvasImages.where("nodeId").equals(nodeId).toArray();
+      const now = Date.now();
+      const records: CanvasImageRecord[] = files
+        .filter((file) => file.type.startsWith("image/"))
+        .map((file, index) => ({
+          id: crypto.randomUUID(),
+          projectId,
+          nodeId,
+          name: file.name || "image",
+          mimeType: file.type,
+          blob: file,
+          order: existing.length + index,
+          createdAt: now + index,
+        }));
+      if (!records.length) return;
+      await db.canvasImages.bulkAdd(records);
+      const images = await db.canvasImages.where("nodeId").equals(nodeId).sortBy("order");
+      set({ images, error: null });
+    } catch {
+      set({ error: "画像を保存できませんでした。ブラウザの保存容量を確認してください。" });
+    }
+  },
+
+  deleteNodeImage: async (imageId) => {
+    try {
+      await db.canvasImages.delete(imageId);
+      set((state) => ({ images: state.images.filter((image) => image.id !== imageId), error: null }));
+    } catch {
+      set({ error: "画像を削除できませんでした。" });
     }
   },
 
