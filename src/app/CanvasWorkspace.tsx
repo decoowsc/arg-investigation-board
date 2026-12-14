@@ -222,7 +222,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         position: node.position,
         width: node.width,
         height: node.height,
-        style: node.width || node.height ? { width: node.width, height: node.height } : undefined,
+        style: { width: node.width ?? (node.kind === "page" ? 270 : 250), height: node.height },
         data: {
           title: node.title,
           description: node.description,
@@ -492,7 +492,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
 
   useEffect(() => {
     const handleUndoShortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")) return;
       event.preventDefault();
@@ -671,6 +671,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       )}
       <footer className="canvas-footer">
         <span>ドラッグ：カード移動</span>
+        <span>四隅：カードサイズ変更</span>
+        <span>Ctrl+Z：元に戻す</span>
         <span>背景ドラッグ：キャンバス移動</span>
         <span>ホイール / ピンチ：ズーム</span>
         <span>カード右の丸から別カード左の丸へドラッグ：接続</span>
