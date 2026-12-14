@@ -24,6 +24,14 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     try {
       const result = await db.transaction("rw", db.canvasNodes, db.canvasViewports, async () => {
         let nodes = await db.canvasNodes.where("projectId").equals(projectId).toArray();
+        const welcomeNodes = nodes
+          .filter((node) => node.title === "キャンバスへようこそ")
+          .sort((a, b) => a.createdAt - b.createdAt);
+        if (welcomeNodes.length > 1) {
+          const duplicateIds = welcomeNodes.slice(1).map((node) => node.id);
+          await db.canvasNodes.bulkDelete(duplicateIds);
+          nodes = nodes.filter((node) => !duplicateIds.includes(node.id));
+        }
         if (nodes.length === 0) {
         const now = Date.now();
         const welcomeNode: CanvasNodeRecord = {
