@@ -16,6 +16,10 @@ export interface CanvasNodeRecord {
   memo?: string;
   /** Preset background color for the page card. */
   cardColor?: "default" | "blue" | "mint" | "yellow" | "pink" | "purple";
+  /** Optional visual group metadata for related cards. */
+  groupId?: string;
+  groupName?: string;
+  groupColor?: string;
   createdAt: number;
   updatedAt: number;
 }
