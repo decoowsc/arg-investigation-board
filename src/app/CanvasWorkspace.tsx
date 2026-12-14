@@ -71,6 +71,7 @@ function PageCard({ data }: NodeProps<BoardNode>) {
       ) : (
         <span className="page-card-no-url">URL未登録</span>
       )}
+      {data.memo?.trim() && <p className="page-card-memo-preview">{data.memo}</p>}
       {data.searchWords && data.searchWords.length > 0 && (
         <div className="page-card-tags nodrag nopan" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
           {data.searchWords.slice(0, 5).map((word, index) => <span key={`${word}-${index}`}>{word}</span>)}
