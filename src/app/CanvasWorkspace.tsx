@@ -558,7 +558,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     if (restored) {
       setSelectedNodeId(null);
       setPreviewImage(null);
-      setBackupAvailable(false);
+      setBackupAvailable(true);
       const restoredViewport = useCanvasStore.getState().viewport;
       if (restoredViewport) await flowInstanceRef.current?.setViewport({ x: restoredViewport.x, y: restoredViewport.y, zoom: restoredViewport.zoom }, { duration: 250 });
       window.alert("自動バックアップを復元しました。");
@@ -678,7 +678,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               {(() => {
                 const pageNodes = storedNodes.filter((node) => node.projectId === projectId && node.kind === "page");
                 const used = new Set(pageNodes.map((node) => node.pageNumber?.trim() ?? "").filter((value) => /^\d+$/.test(value)).map(Number));
-                const max = Math.max(-1, ...used);
+                const max = Math.max(0, ...used);
                 const missing = Array.from({ length: Math.min(max + 1, 10000) }, (_, index) => index).filter((number) => !used.has(number));
                 return missing.length > 0 ? <>
                   <span>未登録：</span>
