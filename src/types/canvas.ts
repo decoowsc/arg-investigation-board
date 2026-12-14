@@ -23,3 +23,16 @@ export interface CanvasViewportRecord {
   zoom: number;
   updatedAt: number;
 }
+
+
+/** Image files attached to an individual page card; stored locally in IndexedDB. */
+export interface CanvasImageRecord {
+  id: string;
+  projectId: string;
+  nodeId: string;
+  name: string;
+  mimeType: string;
+  blob: Blob;
+  order: number;
+  createdAt: number;
+}
