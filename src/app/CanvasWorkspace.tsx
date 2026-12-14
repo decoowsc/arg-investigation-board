@@ -247,7 +247,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       if (!cancelled) setBackupAvailable(!!backup);
     });
     return () => { cancelled = true; };
-  }, [projectId, storedNodes.length, images.length, edges.length]);
+  }, [projectId, storedNodes, images, edges]);
 
   useEffect(() => {
     let cancelled = false;
@@ -559,6 +559,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
       setSelectedNodeId(null);
       setPreviewImage(null);
       setBackupAvailable(false);
+      const restoredViewport = useCanvasStore.getState().viewport;
+      if (restoredViewport) await flowInstanceRef.current?.setViewport({ x: restoredViewport.x, y: restoredViewport.y, zoom: restoredViewport.zoom }, { duration: 250 });
       window.alert("自動バックアップを復元しました。");
     }
   };
@@ -806,7 +808,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <input ref={imageInputRef} className="sr-only" type="file" accept="image/*" multiple onChange={handleImageFiles} />
                 <button type="button" className="add-page-images" onClick={() => imageInputRef.current?.click()}>＋ 画像を追加</button>
                 <div className="page-images-grid">
-                  {images.filter((image) => image.nodeId === selectedNode.id).map((image) =>
+                  {images.filter((image) => image.nodeId === selectedNode.id).map((image, imageIndex, imageList) =>
                     <div
                       className="page-image-item"
                       key={image.id}
@@ -829,6 +831,10 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                     >
                       <StoredImageThumbnail image={image} onClick={() => setPreviewImage(image)} />
                       <button type="button" className="delete-page-image" aria-label={image.name + "を削除"} onClick={() => void deleteNodeImage(image.id)}>×</button>
+                      <div className="mobile-image-order-controls">
+                        <button type="button" disabled={imageIndex === 0} aria-label="画像を前へ" onClick={() => void reorderNodeImages(projectId, selectedNode.id, image.id, imageList[imageIndex - 1].id)}>←</button>
+                        <button type="button" disabled={imageIndex === imageList.length - 1} aria-label="画像を後ろへ" onClick={() => void reorderNodeImages(projectId, selectedNode.id, image.id, imageList[imageIndex + 1].id)}>→</button>
+                      </div>
                       <span title={image.name}>{image.name}</span>
                     </div>
                   )}
