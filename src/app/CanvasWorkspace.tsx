@@ -39,6 +39,8 @@ interface CardData extends Record<string, unknown> {
   groupId?: string;
   groupName?: string;
   groupColor?: string;
+  memberIds?: string[];
+  onOpenGroupEditor?: (memberIds: string[]) => void;
 }
 
 type BoardNode = Node<CardData, "board" | "page" | "group">;
@@ -167,7 +169,14 @@ function PageCard({ data, selected, id }: NodeProps<BoardNode>) {
 function GroupFrame({ data }: NodeProps<BoardNode>) {
   return (
     <div className="group-frame-content" style={{ "--group-color": data.groupColor ?? "#dce9f7" } as CSSProperties}>
-      <span>{data.groupName || "グループ"}</span>
+      <span
+        className="group-frame-title nodrag nopan"
+        title="ダブルクリックでグループを編集"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          if (data.memberIds?.length) data.onOpenGroupEditor?.(data.memberIds);
+        }}
+      >{data.groupName || "グループ"}</span>
     </div>
   );
 }
@@ -318,12 +327,19 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         width: right - left + paddingX * 2,
         height: bottom - top + paddingTop + paddingBottom,
         zIndex: -1,
-        draggable: false,
+        draggable: true,
         selectable: false,
         connectable: false,
         focusable: false,
-        style: { width: right - left + paddingX * 2, height: bottom - top + paddingTop + paddingBottom, pointerEvents: "none" as const },
-        data: { title: "", description: "", groupName: first.groupName, groupColor: first.groupColor },
+        style: { width: right - left + paddingX * 2, height: bottom - top + paddingTop + paddingBottom },
+        data: {
+          title: "", description: "", groupName: first.groupName, groupColor: first.groupColor,
+          memberIds: members.map((member) => member.id),
+          onOpenGroupEditor: (memberIds: string[]) => {
+            setSelectedNodeId(null);
+            setSelectedNodeIds(memberIds);
+          },
+        },
       };
     });
     return [...frames, ...cards];
@@ -594,6 +610,20 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   };
 
   const handleNodeDragStop = (_event: MouseEvent | TouchEvent, _node: BoardNode, flowNodes: BoardNode[]) => {
+    if (_node.type === "group" && _node.id.startsWith("group-frame-")) {
+      const originalFrame = convertedNodes.find((node) => node.id === _node.id);
+      if (!originalFrame) return;
+      const deltaX = _node.position.x - originalFrame.position.x;
+      const deltaY = _node.position.y - originalFrame.position.y;
+      if (deltaX === 0 && deltaY === 0) return;
+      const groupId = _node.id.slice("group-frame-".length);
+      const members = storedNodes.filter((node) => node.projectId === projectId && node.groupId === groupId);
+      void saveNodePositions(members.map((node) => ({
+        ...node,
+        position: { x: node.position.x + deltaX, y: node.position.y + deltaY },
+      })));
+      return;
+    }
     const records: CanvasNodeRecord[] = flowNodes.map((node) => {
       const stored = storedNodes.find((item) => item.id === node.id);
       return stored ? { ...stored, position: node.position, width: node.width ?? stored.width, height: node.height ?? stored.height } : {
@@ -897,7 +927,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             onNodesChange={handleNodesChange}
             onEdgesChange={handleEdgesChange}
             onConnect={handleConnect}
-            onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
+            onNodeClick={(_event, node) => {
+              if (node.type !== "group") setSelectedNodeId(node.id);
+            }}
             onPaneClick={() => { setSelectedNodeId(null); setSelectedNodeIds([]); }}
             onSelectionChange={({ nodes: selected }) => setSelectedNodeIds(selected.map((node) => node.id))}
             onNodeDragStop={handleNodeDragStop}
