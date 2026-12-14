@@ -1,18 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
 import {
+  addEdge,
+  applyEdgeChanges,
   applyNodeChanges,
   Background,
   BackgroundVariant,
   Controls,
   MiniMap,
+  Handle,
+  Position,
   ReactFlow,
   type Node,
   type NodeProps,
   type NodeChange,
+  type Edge,
+  type EdgeChange,
+  type Connection,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useCanvasStore } from "../stores/canvasStore";
-import type { CanvasImageRecord, CanvasNodeRecord } from "../types/canvas";
+import type { CanvasEdgeRecord, CanvasImageRecord, CanvasNodeRecord } from "../types/canvas";
 
 interface CardData extends Record<string, unknown> {
   title: string;
@@ -27,6 +34,7 @@ interface CardData extends Record<string, unknown> {
 }
 
 type BoardNode = Node<CardData, "board" | "page">;
+type BoardEdge = Edge & CanvasEdgeRecord;
 
 const statusLabels = {
   uninvestigated: "未調査",
@@ -91,6 +99,8 @@ function PageCard({ data }: NodeProps<BoardNode>) {
   const url = safeExternalUrl(data.url);
   return (
     <article className="page-card">
+      <Handle type="target" position={Position.Left} className="page-card-handle" />
+      <Handle type="source" position={Position.Right} className="page-card-handle" />
       <div className="page-card-topline">
         <span className="page-card-number">PAGE {data.pageNumber || "—"}</span>
         <span className={`page-status page-status-${status}`}>{statusLabels[status]}</span>
@@ -139,6 +149,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     addNodeImages,
     deleteNodeImage,
     reorderNodeImages,
+    deleteNode,
+    saveEdges,
+    edges,
     viewport,
     isLoading,
     error,
@@ -161,10 +174,25 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [previewImage, setPreviewImage] = useState<CanvasImageRecord | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState("");
   const [memoSaveState, setMemoSaveState] = useState<"saved" | "saving">("saved");
+  const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     void loadCanvas(projectId);
   }, [projectId, loadCanvas]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void db.appSettings.get("darkMode").then((setting) => {
+      if (!cancelled) setDarkMode(setting?.value === true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    void db.appSettings.put({ key: "darkMode", value: next });
+  };
 
   const convertedNodes = useMemo(
     () => storedNodes
@@ -192,7 +220,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     setNodes(convertedNodes);
   }, [convertedNodes]);
 
-  const selectedNode = storedNodes.find((node) => node.id === selectedNodeId && node.projectId === projectId && node.kind === "page");
+  const selectedNode = storedNodes.find((node) => node.id === selectedNodeId && node.projectId === projectId);
 
   useEffect(() => {
     if (!selectedNode) return;
@@ -271,6 +299,25 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
     return () => URL.revokeObjectURL(url);
   }, [previewImage]);
 
+  const handleConnect = (connection: Connection) => {
+    if (!connection.source || !connection.target || connection.source === connection.target) return;
+    const next = addEdge({ ...connection, id: crypto.randomUUID(), type: "smoothstep" }, edges as BoardEdge[]);
+    void saveEdges(projectId, next as BoardEdge[]);
+  };
+
+  const handleEdgesChange = (changes: EdgeChange<BoardEdge>[]) => {
+    const next = applyEdgeChanges(changes, edges as BoardEdge[]);
+    void saveEdges(projectId, next as BoardEdge[]);
+  };
+
+  const handleDeleteSelectedNode = async () => {
+    if (!selectedNode) return;
+    if (!window.confirm(`「${selectedNode.title}」を削除しますか？\\nこのカードの画像と接続線も削除されます。`)) return;
+    await deleteNode(projectId, selectedNode.id);
+    setSelectedNodeId(null);
+    setPreviewImage(null);
+  };
+
   const handleNodesChange = (changes: NodeChange<BoardNode>[]) => {
     setNodes((current) => applyNodeChanges<BoardNode>(changes, current));
   };
@@ -315,7 +362,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   }
 
   return (
-    <main className="canvas-shell">
+    <main className={`canvas-shell${darkMode ? " theme-dark" : ""}`}>
       <header className="canvas-toolbar">
         <div className="canvas-toolbar-left">
           <button className="back-button" type="button" onClick={onBack}>← プロジェクト一覧</button>
@@ -325,6 +372,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           </div>
         </div>
         <div className="canvas-toolbar-actions">
+          <button className="theme-toggle-button" type="button" onClick={toggleDarkMode}>{darkMode ? "☀ ライト" : "☾ ダーク"}</button>
           <button className="add-canvas-node" type="button" onClick={() => void addPageNode(projectId)}>＋ ページカードを追加</button>
         </div>
       </header>
@@ -335,9 +383,11 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
         <section className="canvas-area" aria-label="調査キャンバス">
           <ReactFlow<BoardNode>
             nodes={nodes}
-            edges={[]}
+            edges={edges as BoardEdge[]}
             nodeTypes={nodeTypes}
             onNodesChange={handleNodesChange}
+            onEdgesChange={handleEdgesChange}
+            onConnect={handleConnect}
             onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
             onPaneClick={() => setSelectedNodeId(null)}
             onNodeDragStop={handleNodeDragStop}
@@ -347,7 +397,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             fitViewOptions={{ padding: 0.35 }}
             minZoom={0.2}
             maxZoom={2.5}
-            nodesConnectable={false}
+            nodesConnectable={true}
             elementsSelectable={true}
             panOnDrag={true}
             zoomOnScroll={true}
@@ -401,7 +451,9 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                       key={image.id}
                       draggable
                       onDragStart={(event) => {
-                        event.dataTransfer.setData("text/plain", image.id);
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.dataTransfer.setData("application/x-arg-image-id", image.id);
                         event.dataTransfer.effectAllowed = "move";
                       }}
                       onDragOver={(event) => {
@@ -410,7 +462,8 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                       }}
                       onDrop={(event) => {
                         event.preventDefault();
-                        const draggedId = event.dataTransfer.getData("text/plain");
+                        event.stopPropagation();
+                        const draggedId = event.dataTransfer.getData("application/x-arg-image-id");
                         if (draggedId && draggedId !== image.id) void reorderNodeImages(projectId, selectedNode.id, draggedId, image.id);
                       }}
                     >
@@ -429,6 +482,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 <option value="completed">調査済み</option>
               </select></label>
               <button className="save-page-button" type="submit">変更を保存</button>
+              <button className="delete-page-button" type="button" onClick={() => void handleDeleteSelectedNode()}>このカードを削除</button>
             </div>
           </form>
         )}
