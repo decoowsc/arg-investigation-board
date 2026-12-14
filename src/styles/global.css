@@ -1646,3 +1646,13 @@ body:has(.canvas-shell) {
   background: transparent !important;
   box-shadow: none !important;
 }
+
+
+/* Group frames can be moved by dragging their title; double-click opens the multi-select editor. */
+.group-frame-content { pointer-events: auto; }
+.group-frame-title {
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+}
+.group-frame-title:active { cursor: grabbing; }
