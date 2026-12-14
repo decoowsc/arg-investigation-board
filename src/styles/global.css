@@ -769,3 +769,97 @@ button { cursor: pointer; }
 .page-image-item { cursor: grab; }
 .page-image-item:active { cursor: grabbing; }
 .page-image-item[draggable="true"] .page-image-thumb { user-select: none; }
+
+
+/* Keep the editor and canvas strictly inside the viewport. */
+html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
+.canvas-shell, .canvas-workspace-body { min-width: 0; max-width: 100%; }
+.canvas-toolbar-actions { flex: 0 0 auto; gap: 8px; }
+.theme-toggle-button {
+  padding: 9px 12px;
+  border: 1px solid #dce1e8;
+  border-radius: 8px;
+  background: #fff;
+  color: #4f5b6c;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.page-inspector { flex: 0 0 310px; min-width: 0; }
+.page-inspector-fields { min-width: 0; }
+.page-inspector-fields > *, .page-inspector-fields label, .page-inspector-memo { min-width: 0; }
+.page-inspector-fields input, .page-inspector-fields textarea, .page-inspector-fields select { max-width: 100%; }
+.delete-page-button {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 3px;
+  border: 1px solid #e5caca;
+  border-radius: 8px;
+  background: #fff8f8;
+  color: #a34b4b;
+  font-size: 11px;
+  font-weight: 600;
+}
+.delete-page-button:hover { background: #ffeded; }
+.page-card-handle {
+  width: 10px !important;
+  height: 10px !important;
+  border: 2px solid #fff !important;
+  background: #7d8da5 !important;
+}
+.page-image-item { user-select: none; }
+.page-image-item img { -webkit-user-drag: none; user-drag: none; }
+
+/* Dark theme for the canvas workspace and its cards. */
+.canvas-shell.theme-dark { background: #171b22; color: #e5e9f0; }
+.theme-dark .canvas-toolbar, .theme-dark .canvas-project-heading h1 { color: #e5e9f0; }
+.theme-dark .back-button, .theme-dark .theme-toggle-button {
+  border-color: #394352; background: #252c37; color: #d6deea;
+}
+.theme-dark .add-canvas-node { background: #dce4ef; color: #202733; }
+.theme-dark .canvas-area {
+  border-color: #343e4d; background: #202733;
+}
+.theme-dark .canvas-area .react-flow__background { background: #202733; }
+.theme-dark .canvas-area .react-flow__controls,
+.theme-dark .canvas-area .react-flow__minimap {
+  border-color: #3a4555; background: #293240;
+}
+.theme-dark .canvas-area .react-flow__controls-button {
+  border-color: #3a4555; background: #293240; fill: #d4dce8;
+}
+.theme-dark .page-inspector, .theme-dark .page-card, .theme-dark .board-card {
+  border-color: #3a4555; background: #252e3a; color: #e2e8f0;
+}
+.theme-dark .page-inspector-heading strong, .theme-dark .page-card h3,
+.theme-dark .board-card h3 { color: #e2e8f0; }
+.theme-dark .page-inspector-fields label { color: #aeb9c8; }
+.theme-dark .page-inspector-fields input, .theme-dark .page-inspector-fields select,
+.theme-dark .page-inspector-fields textarea {
+  border-color: #414d5e; background: #1d2530; color: #e2e8f0;
+}
+.theme-dark .memo-format-toolbar button, .theme-dark .add-page-images {
+  border-color: #414d5e; background: #293442; color: #d4dce8;
+}
+.theme-dark .page-images-section { border-color: #3a4555; }
+.theme-dark .page-images-heading, .theme-dark .page-card-url,
+.theme-dark .page-card-no-url { color: #b5c1d1; }
+.theme-dark .page-card-tags span, .theme-dark .page-card-tags small,
+.theme-dark .page-status { background: #354152; color: #d1dbea; }
+.theme-dark .page-status-investigating { background: #57472d; color: #f1d39c; }
+.theme-dark .page-status-completed { background: #29483a; color: #b8e1c7; }
+.theme-dark .page-card-grip, .theme-dark .board-card-grip {
+  border-color: #3a4555; background: #202833; color: #9eacbe;
+}
+.theme-dark .save-page-button { background: #dce4ef; color: #202733; }
+.theme-dark .delete-page-button { border-color: #704747; background: #3a292c; color: #ffb7b7; }
+.theme-dark .canvas-footer { color: #9eacbe; }
+.theme-dark .canvas-footer a { color: #b9c8dc; }
+.theme-dark .page-card-handle { border-color: #252e3a !important; background: #a9bad2 !important; }
+.theme-dark .canvas-area .react-flow__edge-path { stroke: #a9bad2; stroke-width: 2; }
+.theme-dark .canvas-area .react-flow__connection-path { stroke: #c0cce0; }
+@media (max-width: 760px) {
+  .page-inspector { flex: 0 1 42dvh; width: 100%; min-width: 0; }
+  .canvas-toolbar-actions { gap: 5px; }
+  .theme-toggle-button { padding: 8px 9px; font-size: 9px; }
+}
