@@ -11,7 +11,7 @@ interface CanvasState {
   error: string | null;
   loadCanvas: (projectId: string) => Promise<void>;
   addNode: (projectId: string) => Promise<void>;
-  addPageNode: (projectId: string, pageNumber?: string) => Promise<void>;
+  addPageNode: (projectId: string, pageNumber?: string, position?: { x: number; y: number }) => Promise<void>;
   updateNode: (node: CanvasNodeRecord) => Promise<void>;
   deleteNode: (projectId: string, nodeId: string) => Promise<void>;
   saveEdges: (projectId: string, edges: CanvasEdgeRecord[]) => Promise<void>;
@@ -150,7 +150,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     }
   },
 
-  addPageNode: async (projectId, requestedPageNumber) => {
+  addPageNode: async (projectId, requestedPageNumber, position) => {
     try {
       await captureSnapshot(projectId);
       const currentNodes = get().nodes.filter((node) => node.projectId === projectId);
@@ -163,7 +163,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       const node: CanvasNodeRecord = {
         ...createNode(
           projectId,
-          { x: 180 + currentNodes.length * 36, y: 140 + currentNodes.length * 36 },
+          position ?? { x: 180 + currentNodes.length * 36, y: 140 + currentNodes.length * 36 },
           "新しいページ",
           "",
         ),
