@@ -63,7 +63,7 @@ function App() {
 
       // Refresh the built-in sample once when its data version changes.
       const sampleVersion = (await db.appSettings.get("sampleProjectVersion"))?.value;
-      if (sampleVersion !== "2") {
+      if (sampleVersion !== "3") {
         const response = await fetch(`${import.meta.env.BASE_URL}sample.json`);
         if (!response.ok) throw new Error("サンプルデータを読み込めませんでした。");
         const payload = await response.json() as {
@@ -98,7 +98,7 @@ function App() {
             await db.canvasViewports.put({ ...payload.viewport, projectId: sampleId! });
           }
           await db.appSettings.put({ key: "sampleProjectId", value: sampleId! });
-          await db.appSettings.put({ key: "sampleProjectVersion", value: "2" });
+          await db.appSettings.put({ key: "sampleProjectVersion", value: "3" });
         });
         await loadProjects();
       }
