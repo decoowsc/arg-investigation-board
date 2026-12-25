@@ -542,6 +542,7 @@ button { cursor: pointer; }
   color: #29313d;
   font-size: 11px;
 }
+.page-inspector-fields .page-search-words-input { font-size: 15px; }
 .page-inspector-fields input:focus, .page-inspector-fields select:focus {
   border-color: #8793a5;
   outline: 2px solid rgb(104 116 135 / 12%);
