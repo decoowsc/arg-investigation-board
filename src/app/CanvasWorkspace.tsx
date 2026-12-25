@@ -1026,7 +1026,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
               <label>ページ番号<input value={pageNumber} onChange={(event) => setPageNumber(event.target.value)} placeholder="例：0" /></label>
               <label>ページタイトル<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="ページ名" /></label>
               <label className="page-inspector-url">URL<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
-              <label>検索ワード<input value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
+              <label>検索ワード<input className="page-search-words-input" value={searchWordsText} onChange={(event) => setSearchWordsText(event.target.value)} placeholder="カンマ区切りで複数入力" /></label>
               <label>カードの色
                 <select value={cardColor} onChange={(event) => setCardColor(event.target.value as typeof cardColor)}>
                   <option value="default">標準</option>
