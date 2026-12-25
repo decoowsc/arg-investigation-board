@@ -238,6 +238,16 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
   const [storageInfo, setStorageInfo] = useState<{ projectBytes: number; usage?: number; quota?: number } | null>(null);
   const [cardColor, setCardColor] = useState<NonNullable<CanvasNodeRecord["cardColor"]>>("default");
   const flowInstanceRef = useRef<ReactFlowInstance<BoardNode, BoardEdge> | null>(null);
+  const canvasAreaRef = useRef<HTMLElement | null>(null);
+  const addPageNodeAtCenter = (requestedPageNumber?: string) => {
+    const area = canvasAreaRef.current;
+    const rect = area?.getBoundingClientRect();
+    const position = rect && flowInstanceRef.current
+      ? flowInstanceRef.current.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+      : undefined;
+    void addPageNode(projectId, requestedPageNumber, position);
+  };
+
   const defaultViewport = useMemo(
     () => viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : undefined,
     [viewport?.x, viewport?.y, viewport?.zoom],
@@ -845,7 +855,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
           <button className="theme-toggle-button" type="button" onClick={() => void handleExportProject()}>JSON書き出し</button>
           <button className="theme-toggle-button" type="button" onClick={() => importInputRef.current?.click()}>JSON読み込み</button>
           <input ref={importInputRef} className="sr-only" type="file" accept="application/json,.json" onChange={handleImportProject} />
-          <button className="add-canvas-node" type="button" onClick={() => void addPageNode(projectId)}>＋ ページカードを追加</button>
+          <button className="add-canvas-node" type="button" onClick={() => addPageNodeAtCenter()}>＋ ページカードを追加</button>
         </div>
       </header>
 
@@ -903,7 +913,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
                 const missing = Array.from({ length: Math.max(0, Math.min(max, 10000) - 1) }, (_, index) => index + 1).filter((number) => !used.has(number));
                 return missing.length > 0 ? <>
                   <span>未登録：</span>
-                  {missing.slice(0, 12).map((number) => <button type="button" key={number} onClick={() => void addPageNode(projectId, String(number))}>{number}</button>)}
+                  {missing.slice(0, 12).map((number) => <button type="button" key={number} onClick={() => addPageNodeAtCenter(String(number))}>{number}</button>)}
                   {missing.length > 12 && <small>ほか {missing.length - 12} 件</small>}
                 </> : <span>欠番なし</span>;
               })()}
@@ -941,7 +951,7 @@ function CanvasWorkspace({ projectId, projectName, onBack }: CanvasWorkspaceProp
             </div>
           </div>}
         </aside>
-        <section className="canvas-area" aria-label="調査キャンバス">
+        <section ref={canvasAreaRef} className="canvas-area" aria-label="調査キャンバス">
           <ReactFlow<BoardNode, BoardEdge>
             nodes={nodes}
             edges={edges as BoardEdge[]}
